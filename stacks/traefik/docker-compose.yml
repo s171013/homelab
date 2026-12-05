@@ -12,6 +12,11 @@ services:
       - letsencrypt:/letsencrypt
     networks:
       - proxy
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.dashboard.rule=Host(`traefik.${DOMAIN}`)
+      - traefik.http.routers.dashboard.service=api@internal
+      - traefik.http.routers.dashboard.middlewares=auth@file
 
 volumes:
   letsencrypt:
