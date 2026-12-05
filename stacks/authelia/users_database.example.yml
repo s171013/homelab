@@ -1,0 +1,7 @@
+users:
+  lenny:
+    displayname: "Lennert Hoydonckx"
+    email: "lennert.hoydonckx@student.ap.be"
+    password: ""
+    groups:
+      - admins

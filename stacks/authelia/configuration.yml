@@ -1,0 +1,51 @@
+theme: auto
+
+server:
+  address: 'tcp://:9091'
+
+log:
+  level: info
+
+totp:
+  issuer: '{{ env "DOMAIN" }}'
+
+authentication_backend:
+  password_reset:
+    disable: true
+  file:
+    path: /config/users_database.yml
+    password:
+      algorithm: argon2
+
+access_control:
+  default_policy: deny
+  rules:
+    - domain: 'status.{{ env "DOMAIN" }}'
+      resources:
+        - '^/api/push/.*$'
+      policy: bypass
+    - domain:
+        - 'traefik.{{ env "DOMAIN" }}'
+        - 'status.{{ env "DOMAIN" }}'
+        - 'sync.{{ env "DOMAIN" }}'
+        - 'abo.{{ env "DOMAIN" }}'
+      policy: two_factor
+
+session:
+  cookies:
+    - domain: '{{ env "DOMAIN" }}'
+      authelia_url: 'https://auth.{{ env "DOMAIN" }}'
+      default_redirection_url: 'https://info.{{ env "DOMAIN" }}'
+
+regulation:
+  max_retries: 3
+  find_time: 2m
+  ban_time: 10m
+
+storage:
+  local:
+    path: /data/db.sqlite3
+
+notifier:
+  filesystem:
+    filename: /data/notification.txt
