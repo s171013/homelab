@@ -1,0 +1,16 @@
+services:
+  info:
+    image: httpd:2.4-alpine
+    restart: unless-stopped
+    volumes:
+      - ./site:/usr/local/apache2/htdocs:ro
+    networks:
+      - proxy
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.info.rule=Host(`info.${DOMAIN}`) || Host(`${DOMAIN}`)
+      - traefik.http.services.info.loadbalancer.server.port=80
+
+networks:
+  proxy:
+    external: true
