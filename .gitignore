@@ -1,0 +1,10 @@
+# Geheimen: nooit in Git
+.env
+*.env
+!*.env.example
+secrets/
+stacks/authelia/users_database.yml
+stacks/abo/.tag
+
+# Lokale bestanden
+node_modules/
