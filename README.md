@@ -18,7 +18,7 @@ Mijn self-hosted setup voor het vak DevOps, op lennyslab.be.
 Traefik is een reverse proxy: het is de enige container die bereikbaar is vanaf het internet. Alle verkeer komt binnen op poort 80 (HTTP) of 443 (HTTPS). Traefik kijkt naar het adres dat de bezoeker opvraagt, bijvoorbeeld `info.lennyslab.be`, en stuurt de aanvraag door naar de juiste container. Daarnaast haalt Traefik automatisch HTTPS-certificaten op bij Let's Encrypt en vernieuwt het die op tijd.
 
 ### Motivatie
-> ✏️ *Pas dit aan in je eigen woorden.*
+
 
 Ik heb voor Traefik gekozen omdat we het in de lessen gebruikt hebben en omdat het goed samenwerkt met Docker. Elke dienst beschrijft zijn eigen route met labels in zijn eigen `docker-compose.yml`. Voeg ik een dienst toe, dan hoef ik Traefik zelf niet aan te passen. Zo staat alles in Git en kan het geautomatiseerd uitgerold worden.
 
@@ -46,11 +46,11 @@ Nginx Proxy Manager is populairder bij beginners, maar wordt ingesteld via een w
 Authelia is een loginportaal voor al mijn diensten. Bij elke aanvraag vraagt Traefik aan Authelia of de bezoeker binnen mag (forwardAuth). Is de bezoeker niet ingelogd, dan wordt hij doorgestuurd naar `auth.lennyslab.be`. Daar logt hij in met een wachtwoord en een code uit een authenticator-app op zijn gsm (2FA). Eén keer inloggen geldt voor alle subdomeinen (single sign-on).
 
 ### Motivatie
-> ✏️ *Pas dit aan in je eigen woorden.*
+
 
 Ik wil mijn beheerdiensten, zoals het dashboard van Traefik, Uptime Kuma en Syncthing, niet zonder login op het internet zetten. Sommige van die diensten hebben zelf een zwakke of geen login. Met Authelia beveilig ik ze allemaal op één plaats, met tweestapsverificatie.
 
-Ik koos Authelia boven Authentik en Keycloak omdat die veel zwaarder zijn. Zij hebben een aparte databaseserver en meer geheugen nodig. Authelia gebruikt een eenvoudig gebruikersbestand en SQLite, en draait in één kleine container. Voor één gebruiker is dat ruim voldoende.
+Ik koos Authelia boven Authentik die heeft een aparte databaseserver en meer geheugen nodig. Authelia gebruikt een eenvoudig gebruikersbestand en SQLite, en draait in één kleine container. Voor één gebruiker is dat ruim voldoende.
 
 ### Technische opmerkingen
 - **`default_policy: deny`**: alles wat niet expliciet in de regels staat, wordt geweigerd. Zo blijft niets per ongeluk open staan.
@@ -73,7 +73,7 @@ Ik koos Authelia boven Authentik en Keycloak omdat die veel zwaarder zijn. Zij h
 Een statische website op `lennyslab.be` en `info.lennyslab.be` met deze documentatie. Ze wordt geserveerd door een Apache-webserver (`httpd`) in een container.
 
 ### Motivatie
-> ✏️ *Pas dit aan in je eigen woorden.*
+
 
 De opdracht vraagt een publieke informatiepagina over de setup. Een statische pagina is hiervoor genoeg: ze heeft geen database nodig en is daardoor veilig en licht. Ik koos Apache (`httpd:2.4-alpine`) omdat het een kleine, bekende image is. Een CMS zoals WordPress zou voor één pagina overbodig zwaar zijn.
 
