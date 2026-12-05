@@ -12,6 +12,159 @@ Mijn self-hosted setup voor het vak DevOps, op lennyslab.be.
 | sync.lennyslab.be | Syncthing: bestanden tussen pc en laptop |
 | status.lennyslab.be | Uptime Kuma: zijn alle diensten online? |
 
+## Traefik (reverse proxy)
+
+### Algemeen doel
+Traefik is een reverse proxy: het is de enige container die bereikbaar is vanaf het internet. Alle verkeer komt binnen op poort 80 (HTTP) of 443 (HTTPS). Traefik kijkt naar het adres dat de bezoeker opvraagt, bijvoorbeeld `info.lennyslab.be`, en stuurt de aanvraag door naar de juiste container. Daarnaast haalt Traefik automatisch HTTPS-certificaten op bij Let's Encrypt en vernieuwt het die op tijd.
+
+### Motivatie
+> ✏️ *Pas dit aan in je eigen woorden.*
+
+Ik heb voor Traefik gekozen omdat we het in de lessen gebruikt hebben en omdat het goed samenwerkt met Docker. Elke dienst beschrijft zijn eigen route met labels in zijn eigen `docker-compose.yml`. Voeg ik een dienst toe, dan hoef ik Traefik zelf niet aan te passen. Zo staat alles in Git en kan het geautomatiseerd uitgerold worden.
+
+Nginx Proxy Manager is populairder bij beginners, maar wordt ingesteld via een webinterface. Die instellingen zitten dan in een database en niet in mijn repository, wat ingaat tegen het idee van automatisatie. Caddy is ook eenvoudig, maar heeft minder ingebouwde ondersteuning voor Docker-labels en voor forwardAuth met Authelia.
+
+### Technische opmerkingen
+- **Alleen Traefik publiceert poorten (80 en 443).** Docker schrijft zijn eigen firewallregels en omzeilt daardoor `ufw`. Een container met `ports:` zou dus rechtstreeks bereikbaar zijn, ook als de firewall dat niet toelaat. Daarom heeft geen enkele andere container een `ports:`-sectie.
+- **`exposedByDefault: false`**: een container komt pas online als hij het label `traefik.enable=true` heeft. Zo kan een database of interne dienst niet per ongeluk publiek worden.
+- **Redirect van HTTP naar HTTPS** op het entrypoint `web`. Poort 80 blijft open omdat Let's Encrypt die nodig heeft voor de HTTP-challenge.
+- **Let's Encrypt via de HTTP-challenge.** Eerst getest met de staging-server van Let's Encrypt, omdat de echte server maar een beperkt aantal certificaten per week uitgeeft. Pas toen alles werkte, ben ik overgeschakeld naar de productieserver. De certificaten staan in het volume `letsencrypt`, zodat ze een herstart overleven.
+- **Twee configuratiebestanden**: `traefik.yml` bevat de instellingen die bij het opstarten gelezen worden (entrypoints, providers, certificaten). `dynamic.yml` bevat de middlewares, die door alle diensten gedeeld worden.
+- **Middleware `security-headers`** op elke route: HSTS voor een jaar, `nosniff`, `SAMEORIGIN` tegen clickjacking en een strikte referrer policy.
+- **Middleware `auth`**: een forwardAuth naar Authelia. Diensten die een login nodig hebben, krijgen het label `middlewares=auth@file`.
+- **`readTimeout: 600s`** zodat grote uploads naar Immich niet afgebroken worden.
+- **De Docker-socket is read-only gemount.** Traefik moet kunnen zien welke containers er draaien, maar mag niets aanpassen.
+- **Netwerk `proxy`**: een extern Docker-netwerk dat alle webdiensten delen met Traefik. Databases hangen niet aan dit netwerk.
+- **Het dashboard** staat op `traefik.lennyslab.be`, achter Authelia met 2FA.
+- **Vaste versie van de image** (`traefik:v3.7.20`), nooit `latest`, zodat een update geen onverwachte wijzigingen veroorzaakt.
+
+---
+
+## Authelia (authenticatie)
+
+### Algemeen doel
+Authelia is een loginportaal voor al mijn diensten. Bij elke aanvraag vraagt Traefik aan Authelia of de bezoeker binnen mag (forwardAuth). Is de bezoeker niet ingelogd, dan wordt hij doorgestuurd naar `auth.lennyslab.be`. Daar logt hij in met een wachtwoord en een code uit een authenticator-app op zijn gsm (2FA). Eén keer inloggen geldt voor alle subdomeinen (single sign-on).
+
+### Motivatie
+> ✏️ *Pas dit aan in je eigen woorden.*
+
+Ik wil mijn beheerdiensten, zoals het dashboard van Traefik, Uptime Kuma en Syncthing, niet zonder login op het internet zetten. Sommige van die diensten hebben zelf een zwakke of geen login. Met Authelia beveilig ik ze allemaal op één plaats, met tweestapsverificatie.
+
+Ik koos Authelia boven Authentik en Keycloak omdat die veel zwaarder zijn. Zij hebben een aparte databaseserver en meer geheugen nodig. Authelia gebruikt een eenvoudig gebruikersbestand en SQLite, en draait in één kleine container. Voor één gebruiker is dat ruim voldoende.
+
+### Technische opmerkingen
+- **`default_policy: deny`**: alles wat niet expliciet in de regels staat, wordt geweigerd. Zo blijft niets per ongeluk open staan.
+- **`two_factor`** voor `traefik.`, `status.`, `sync.` en `abo.`.
+- **Bypass voor `status.lennyslab.be/api/push/`**: het backupscript meldt aan Uptime Kuma dat de backup gelukt is. Dat script kan niet inloggen, dus alleen dat ene pad is zonder login bereikbaar.
+- **Immich staat niet achter Authelia**, omdat de gsm-app van Immich niet met een loginpagina ervoor overweg kan. Immich gebruikt zijn eigen login.
+- **Sessiecookie op het hoofddomein** `lennyslab.be`, zodat de login geldt voor alle subdomeinen.
+- **Regulation**: na 3 foute pogingen binnen 2 minuten is de gebruiker 10 minuten geblokkeerd, als bescherming tegen het raden van wachtwoorden.
+- **Gebruikers in `users_database.yml`**, met het wachtwoord als argon2id-hash. Dit bestand staat in `.gitignore`. In Git staat enkel een voorbeeld (`users_database.example.yml`).
+- **Geheimen via Docker Compose secrets**: de JWT-secret, de session-secret en de encryptiesleutel van de opslag worden gegenereerd met `openssl rand -hex 64`. Ze staan in de map `secrets/`, buiten Git, en worden als bestand in de container gemount (`*_FILE`-variabelen).
+- **Template-filter** (`X_AUTHELIA_CONFIG_FILTERS=template`): het domein wordt ingevuld uit de variabele `DOMAIN`, zodat het maar op één plaats staat.
+- **Filesystem-notifier** in plaats van een mailserver: de verificatiecodes worden naar `/data/notification.txt` geschreven. Voor één gebruiker is een SMTP-server niet nodig.
+- **`password_reset` staat uit**: zonder mailserver kan dat toch niet veilig werken.
+
+---
+
+## Infopagina
+
+### Algemeen doel
+Een statische website op `lennyslab.be` en `info.lennyslab.be` met deze documentatie. Ze wordt geserveerd door een Apache-webserver (`httpd`) in een container.
+
+### Motivatie
+> ✏️ *Pas dit aan in je eigen woorden.*
+
+De opdracht vraagt een publieke informatiepagina over de setup. Een statische pagina is hiervoor genoeg: ze heeft geen database nodig en is daardoor veilig en licht. Ik koos Apache (`httpd:2.4-alpine`) omdat het een kleine, bekende image is. Een CMS zoals WordPress zou voor één pagina overbodig zwaar zijn.
+
+### Technische opmerkingen
+- De HTML staat in `stacks/info/site/` en wordt **read-only** in de container gemount. Een update van de pagina is dus gewoon een commit.
+- De pagina is bereikbaar op zowel het hoofddomein als het subdomein `info.`.
+- Ze staat bewust **niet** achter Authelia, omdat ze publiek moet zijn.
+
+---
+
+## Uptime Kuma
+
+### Algemeen doel
+*(volgt)*
+
+### Motivatie
+*(volgt)*
+
+### Technische opmerkingen
+*(volgt)*
+
+---
+
+## Syncthing
+
+### Algemeen doel
+*(volgt)*
+
+### Motivatie
+*(volgt)*
+
+### Technische opmerkingen
+*(volgt)*
+
+---
+
+## Immich
+
+### Algemeen doel
+*(volgt)*
+
+### Motivatie
+*(volgt)*
+
+### Technische opmerkingen
+*(volgt)*
+
+---
+
+## Abo (eigen app)
+
+### Algemeen doel
+*(volgt)*
+
+### Motivatie
+*(volgt)*
+
+### Technische opmerkingen
+*(volgt)*
+
+---
+
+# Deployment
+
+## Hosting en bereikbaarheid
+Ik heb thuis geen hardware die 24/7 kan draaien. Daarom draait alles op een **VPS bij Contabo** (Cloud VPS, Ubuntu 24.04), na akkoord van de docent. Contabo biedt veel geheugen voor een lage prijs, en dat is nodig voor Immich.
+
+Het domein **lennyslab.be** is geregistreerd bij **Easyhost**. In de DNS staan twee A-records die naar het publieke IP-adres van de VPS wijzen:
+
+| Naam | Type | Waarde |
+|---|---|---|
+| `@` | A | IP van de VPS |
+| `*` | A | IP van de VPS |
+
+Door het wildcard-record (`*`) werkt elk subdomein meteen. Een nieuwe dienst heeft dus geen nieuw DNS-record nodig, alleen een nieuw label in Traefik.
+
+```
+              internet
+                 │  poort 80 / 443
+          ┌──────▼──────┐
+          │   Traefik   │──── forwardAuth ───► Authelia
+          └──────┬──────┘
+   ──────────────┴───────── netwerk "proxy" ─────────────
+     │         │          │          │          │
+   info    Uptime Kuma  Syncthing  Immich    abo-app
+                                     │          │
+                                 ─internal─ ─internal─
+                                     │          │
+                                 Immich-db    abo-db
+```
+
 ## Server
 - VPS bij Contabo (Cloud VPS), Ubuntu 24.04
 - Gebruiker `deploy` met sudo, inloggen enkel met SSH-sleutel
@@ -20,3 +173,55 @@ Mijn self-hosted setup voor het vak DevOps, op lennyslab.be.
 - Automatische beveiligingsupdates (unattended-upgrades)
 - 4 GB swap, als extra buffer wanneer er een ram tekort is en dat hij niet belangerijke zaken afsluit.
 - Docker Engine + Compose plugin uit de officiële repository van Docker
+
+## Diensten starten
+Elke dienst staat in een eigen map onder `stacks/`, met een eigen `docker-compose.yml`. Waar nodig staat er ook een `.env.example`, met de instellingen die op de server ingevuld moeten worden.
+
+```
+stacks/
+├── traefik/      reverse proxy en HTTPS
+├── authelia/     login met 2FA
+├── info/         deze infopagina
+└── ...
+```
+
+Eerste keer, per dienst:
+```bash
+cd /opt/homelab/stacks/<dienst>
+cp .env.example .env        # aanvullen waar nodig
+docker compose up -d
+```
+
+Traefik moet als eerste gestart worden, omdat de andere diensten via Traefik bereikbaar worden.
+
+### Authelia: eenmalige extra stappen
+```bash
+cd /opt/homelab/stacks/authelia
+mkdir secrets
+openssl rand -hex 64 > secrets/jwt_secret
+openssl rand -hex 64 > secrets/session_secret
+openssl rand -hex 64 > secrets/storage_encryption_key
+chmod 600 secrets/*
+docker run --rm -it authelia/authelia:4.39.28 authelia crypto hash generate argon2
+cp users_database.example.yml users_database.yml   # hash en e-mail invullen
+docker compose up -d
+```
+
+Bij het registreren van 2FA staat de verificatiecode in het bestand van de notifier:
+```bash
+docker compose exec authelia cat /data/notification.txt
+```
+
+Toestel met de authenticator-app kwijt? De 2FA van een gebruiker opnieuw instellen:
+```bash
+docker compose exec authelia authelia storage user totp delete lenny --config /config/configuration.yml
+```
+
+### Werkwijze met Git
+Elk onderdeel wordt op een aparte branch gemaakt, bijvoorbeeld `deel-traefik` of `deel-authelia`, en via een pull request samengevoegd met `main`. Zo bevat `main` altijd een werkende versie, en toont de Git-historiek per onderdeel wat er veranderde.
+
+## CI/CD met GitHub Actions
+*(volgt)*
+
+## Backups
+*(volgt)*
