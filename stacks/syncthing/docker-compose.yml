@@ -1,0 +1,21 @@
+services:
+  syncthing:
+    image: syncthing/syncthing:2.1.7
+    hostname: homelab
+    restart: unless-stopped
+    volumes:
+      - syncthing-data:/var/syncthing
+    networks:
+      - proxy
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.sync.rule=Host(`sync.${DOMAIN}`)
+      - traefik.http.routers.sync.middlewares=auth@file
+      - traefik.http.services.sync.loadbalancer.server.port=8384
+
+volumes:
+  syncthing-data:
+
+networks:
+  proxy:
+    external: true
