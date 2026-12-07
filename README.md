@@ -104,13 +104,19 @@ Ik wil weten wanneer een dienst niet meer werkt, zonder elke dag alles zelf te m
 ## Syncthing
 
 ### Algemeen doel
-*(volgt)*
+Zorgt voor de filesharing tussen men pc en laptop.
 
 ### Motivatie
-*(volgt)*
+Ik zocht al lang een tool om bestanden tussen men pc en laptop te syncen. Nu ik dan met dit project bezig was leek me dit een goede kans om het te doen. Syncthing is daarvoor volges mij het beste, het doet maar 1 ding, maar doet het wel goed.
 
 ### Technische opmerkingen
-*(volgt)*
+- De webinterface staat achter Authelia met 2FA, en heeft daarnaast een eigen GUI-login (defense in depth).
+- Poort 22000 (het synchronisatieprotocol) is niet gepubliceerd op de server. De server legt zelf de verbinding met mijn toestellen. Mijn pc is via UPnP op de thuisrouter rechtstreeks bereikbaar (QUIC), en anders valt Syncthing terug op zijn relays, die alleen versleuteld verkeer doorgeven. Zo heeft de server naast Traefik geen extra open poort.
+- `hostname: homelab` geeft de server een herkenbare naam voor de andere toestellen.
+- Instellingen en gesynchroniseerde bestanden staan in het volume `syncthing-data`, gemount op `/var/syncthing`. Gedeelde mappen op de server krijgen daarom een pad onder `/var/syncthing`, zodat ze bewaard blijven en mee in de backup gaan.
+**een les die ik geleerd heb**
+- Elke gedeelde map gebruikt het type *Send & Receive* op alle toestellen, zonder encryptiewachtwoord. Een *Receive Encrypted*-map is bedoeld voor een toestel dat je niet vertrouwt, en slaat de bestanden versleuteld op.
+- Gedeelde map `sync`: van de pc gedeeld met de server, en door de server met de laptop.
 
 ---
 
