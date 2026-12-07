@@ -87,13 +87,17 @@ De opdracht vraagt een publieke informatiepagina over de setup. Een statische pa
 ## Uptime Kuma
 
 ### Algemeen doel
-*(volgt)*
+Zorgt voor het controleren en monitoren van al mijn andere diensten. Onder andere voor mijn backups.
 
 ### Motivatie
-*(volgt)*
+Ik wil weten wanneer een dienst niet meer werkt, zonder elke dag alles zelf te moeten openen. Uptime Kuma is eenvoudig in te stellen, licht, en draait in één container. 
 
 ### Technische opmerkingen
-*(volgt)*
+- Staat achter Authelia met 2FA (`middlewares=auth@file`), en heeft daarnaast een eigen admin-login
+- Uitzondering in Authelia: het pad `/api/push/` is zonder login bereikbaar, zodat het backupscript zijn heartbeat kan sturen.
+- SQLite als database, in het volume `uptime-kuma`. Geen aparte databasecontainer nodig.
+- Monitors: HTTP(s) voor elke publieke dienst, met een melding wanneer het certificaat bijna vervalt.
+- Geen `ports:`: enkel bereikbaar via Traefik.
 
 ---
 
