@@ -1,7 +1,7 @@
 users:
   lenny:
     displayname: "Lennert Hoydonckx"
-    email: "lennert.hoydonckx@student.ap.be"
+    email: "naam@example.com"
     password: ""
     groups:
       - admins
