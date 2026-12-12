@@ -1,16 +1,25 @@
 # homelab
 
+Mijn self-hosted setup voor het vak DevOps (AP Hogeschool), op **lennyslab.be**.
+Lennert Hoydonckx
 
-Mijn self-hosted setup voor het vak DevOps, op lennyslab.be.
+Alle configuratie staat in deze repository. Wachtwoorden en sleutels staan er bewust niet in.
 
-## Diensten (gepland)
-| Adres | Dienst |
-|---|---|
-| info.lennyslab.be | Infopagina over de setup |
-| abo.lennyslab.be | Eigen app: abonnementen bijhouden |
-| fotos.lennyslab.be | Immich: foto's van mijn gsm |
-| sync.lennyslab.be | Syncthing: bestanden tussen pc en laptop |
-| status.lennyslab.be | Uptime Kuma: zijn alle diensten online? |
+## Overzicht
+
+| Adres | Dienst | Login |
+|---|---|---|
+| lennyslab.be / info.lennyslab.be | Infopagina over de setup | publiek |
+| music.lennyslab.be | Eigen app: live muziek-dashboard (Spotify) | publiek, koppelen via Authelia + 2FA |
+| fotos.lennyslab.be | Immich: foto's van mijn gsm | eigen login van Immich |
+| sync.lennyslab.be | Syncthing: bestanden tussen pc en laptop | Authelia + 2FA |
+| status.lennyslab.be | Uptime Kuma: zijn alle diensten online? | Authelia + 2FA |
+| traefik.lennyslab.be | Dashboard van Traefik | Authelia + 2FA |
+| auth.lennyslab.be | Authelia: het loginportaal | – |
+
+---
+
+# Diensten
 
 ## Traefik (reverse proxy)
 
@@ -50,17 +59,17 @@ Authelia is een loginportaal voor al mijn diensten. Bij elke aanvraag vraagt Tra
 
 Ik wil mijn beheerdiensten, zoals het dashboard van Traefik, Uptime Kuma en Syncthing, niet zonder login op het internet zetten. Sommige van die diensten hebben zelf een zwakke of geen login. Met Authelia beveilig ik ze allemaal op één plaats, met tweestapsverificatie.
 
-Ik koos Authelia boven Authentik die heeft een aparte databaseserver en meer geheugen nodig. Authelia gebruikt een eenvoudig gebruikersbestand en SQLite, en draait in één kleine container. Voor één gebruiker is dat ruim voldoende.
+Ik koos Authelia boven Authentik, omdat Authentik een aparte databaseserver en meer geheugen nodig heeft. Authelia gebruikt een eenvoudig gebruikersbestand en SQLite, en draait in één kleine container. Voor één gebruiker is dat ruim voldoende.
 
 ### Technische opmerkingen
 - **`default_policy: deny`**: alles wat niet expliciet in de regels staat, wordt geweigerd. Zo blijft niets per ongeluk open staan.
-- **`two_factor`** voor `traefik.`, `status.`, `sync.` en `abo.`.
+- **`two_factor`** voor `traefik.`, `status.` en `sync.`, en voor de paden `/login` en `/callback` van `music.` (het koppelen van een Spotify-account).
 - **Bypass voor `status.lennyslab.be/api/push/`**: het backupscript meldt aan Uptime Kuma dat de backup gelukt is. Dat script kan niet inloggen, dus alleen dat ene pad is zonder login bereikbaar.
 - **Immich staat niet achter Authelia**, omdat de gsm-app van Immich niet met een loginpagina ervoor overweg kan. Immich gebruikt zijn eigen login.
 - **Sessiecookie op het hoofddomein** `lennyslab.be`, zodat de login geldt voor alle subdomeinen.
 - **Regulation**: na 3 foute pogingen binnen 2 minuten is de gebruiker 10 minuten geblokkeerd, als bescherming tegen het raden van wachtwoorden.
 - **Gebruikers in `users_database.yml`**, met het wachtwoord als argon2id-hash. Dit bestand staat in `.gitignore`. In Git staat enkel een voorbeeld (`users_database.example.yml`).
-- **Geheimen via Docker Compose secrets**: de JWT-secret, de session-secret en de encryptiesleutel van de opslag worden gegenereerd met `openssl rand -hex 64`. Ze staan in de map `secrets/`, buiten Git, en worden als bestand in de container gemount (`*_FILE`-variabelen).
+- **Geheimen via Docker Compose secrets**: de JWT-secret, de session-secret en de encryptiesleutel van de opslag worden gegenereerd met `openssl rand -hex 64`. Ze staan in de map `secrets/`, buiten Git, en worden als bestand in de container gemount (`*_FILE`-variabelen). Zo zijn ze niet zichtbaar via `docker inspect`, wat bij gewone omgevingsvariabelen wel het geval is.
 - **Template-filter** (`X_AUTHELIA_CONFIG_FILTERS=template`): het domein wordt ingevuld uit de variabele `DOMAIN`, zodat het maar op één plaats staat.
 - **Filesystem-notifier** in plaats van een mailserver: de verificatiecodes worden naar `/data/notification.txt` geschreven. Voor één gebruiker is een SMTP-server niet nodig.
 - **`password_reset` staat uit**: zonder mailserver kan dat toch niet veilig werken.
@@ -87,7 +96,7 @@ De opdracht vraagt een publieke informatiepagina over de setup. Een statische pa
 ## Uptime Kuma
 
 ### Algemeen doel
-Zorgt voor het controleren en monitoren van al mijn andere diensten. Onder andere voor mijn backups.
+Uptime Kuma controleert elke minuut of al mijn andere diensten bereikbaar zijn, en toont dat in een dashboard op `status.lennyslab.be`. Valt een dienst uit of vervalt een certificaat bijna, dan krijg ik een melding. Het bewaakt ook mijn backups: na elke backup stuurt het backupscript een heartbeat. Komt die niet, dan weet ik dat de backup mislukt is.
 
 ### Motivatie
 Ik wil weten wanneer een dienst niet meer werkt, zonder elke dag alles zelf te moeten openen. Uptime Kuma is eenvoudig in te stellen, licht, en draait in één container. 
@@ -96,7 +105,7 @@ Ik wil weten wanneer een dienst niet meer werkt, zonder elke dag alles zelf te m
 - Staat achter Authelia met 2FA (`middlewares=auth@file`), en heeft daarnaast een eigen admin-login
 - Uitzondering in Authelia: het pad `/api/push/` is zonder login bereikbaar, zodat het backupscript zijn heartbeat kan sturen.
 - SQLite als database, in het volume `uptime-kuma`. Geen aparte databasecontainer nodig.
-- Monitors: HTTP(s) voor elke publieke dienst, met een melding wanneer het certificaat bijna vervalt.
+- Monitors: HTTP(s) voor elke publieke dienst, met een melding wanneer het certificaat bijna vervalt. Voor Immich en de muziek-app gebruik ik hun health-adressen (`/api/server/ping` en `/healthz`), die tonen of de app zelf werkt en niet alleen Traefik.
 - Geen `ports:`: enkel bereikbaar via Traefik.
 
 ---
@@ -104,17 +113,19 @@ Ik wil weten wanneer een dienst niet meer werkt, zonder elke dag alles zelf te m
 ## Syncthing
 
 ### Algemeen doel
-Zorgt voor de filesharing tussen men pc en laptop.
+Syncthing synchroniseert mappen tussen mijn toestellen, zonder cloudopslag van een derde partij. Mijn server werkt als toestel dat altijd online is: mijn pc en laptop synchroniseren elk met de server, zodat bestanden ook doorkomen als een van beide uit staat. Pc en laptop hoeven dus nooit tegelijk aan te staan, en ook niet op hetzelfde netwerk te zitten.
 
 ### Motivatie
-Ik zocht al lang een tool om bestanden tussen men pc en laptop te syncen. Nu ik dan met dit project bezig was leek me dit een goede kans om het te doen. Syncthing is daarvoor volges mij het beste, het doet maar 1 ding, maar doet het wel goed.
+Ik zocht al lang een tool om bestanden tussen mijn pc en laptop te syncen. Nu ik met dit project bezig was, leek me dit een goede kans om het te doen. Syncthing is daarvoor volgens mij het beste: het doet maar één ding, maar doet het wel goed. OneDrive en Google Drive bewaren mijn bestanden bij een extern bedrijf, en Nextcloud is veel zwaarder (een volledige webapplicatie met een eigen database).
 
 ### Technische opmerkingen
 - De webinterface staat achter Authelia met 2FA, en heeft daarnaast een eigen GUI-login (defense in depth).
 - Poort 22000 (het synchronisatieprotocol) is niet gepubliceerd op de server. De server legt zelf de verbinding met mijn toestellen. Mijn pc is via UPnP op de thuisrouter rechtstreeks bereikbaar (QUIC), en anders valt Syncthing terug op zijn relays, die alleen versleuteld verkeer doorgeven. Zo heeft de server naast Traefik geen extra open poort.
 - `hostname: homelab` geeft de server een herkenbare naam voor de andere toestellen.
 - Instellingen en gesynchroniseerde bestanden staan in het volume `syncthing-data`, gemount op `/var/syncthing`. Gedeelde mappen op de server krijgen daarom een pad onder `/var/syncthing`, zodat ze bewaard blijven en mee in de backup gaan.
-**een les die ik geleerd heb**
+- De container heeft een healthcheck. Traefik stuurt pas verkeer naar Syncthing zodra die *healthy* is. Vlak na een herstart geeft het adres daarom even een 404.
+
+**Een les die ik geleerd heb:**
 - Elke gedeelde map gebruikt het type *Send & Receive* op alle toestellen, zonder encryptiewachtwoord. Een *Receive Encrypted*-map is bedoeld voor een toestel dat je niet vertrouwt, en slaat de bestanden versleuteld op.
 - Gedeelde map `sync`: van de pc gedeeld met de server, en door de server met de laptop.
 
@@ -123,10 +134,10 @@ Ik zocht al lang een tool om bestanden tussen men pc en laptop te syncen. Nu ik 
 ## Immich
 
 ### Algemeen doel
-Immich is een self-hosted alternatief voor bijvoorbeeld Google foto's.  De app op mijn gsm maakt automatisch een backup van mijn foto's en video's naar mijn server. Via `fotos.lennyslab.be` kan ik ze bekijken, in albums ordenen en delen. Immich gebruikt een PostgreSQL-database voor de gegevens over de foto's, en Redis (Valkey) als wachtrij voor achtergrondtaken, zoals het maken van miniaturen.
+Immich is een self-hosted alternatief voor bijvoorbeeld Google Foto's. De app op mijn gsm maakt automatisch een backup van mijn foto's en video's naar mijn server. Via `fotos.lennyslab.be` kan ik ze bekijken, in albums ordenen en delen. Immich gebruikt een PostgreSQL-database voor de gegevens over de foto's, en Redis (Valkey) als wachtrij voor achtergrondtaken, zoals het maken van miniaturen.
 
 ### Motivatie
-Ik heb een paar weken geleden het probleem gehad dat een aantal van mijn foto's corrupt waren, deze waren dan ook overgenomen in Google foto's. Dit wil ik nu dus tegen gaan door ze zelf te backupen, wat ook nog eens heel makkelijk is door de optie via immich
+Een paar weken geleden waren een aantal van mijn foto's corrupt, en die beschadigde versies waren ook overgenomen in Google Foto's. Dat wil ik nu tegengaan door ze zelf te backuppen, wat met de automatische backup van de Immich-app ook nog eens heel makkelijk is.
 
 ### Technische opmerkingen
 - Drie containers: `immich-server`, `database` (PostgreSQL met de vectorextensies die Immich nodig heeft) en `redis` (Valkey).
@@ -138,19 +149,31 @@ Ik heb een paar weken geleden het probleem gehad dat een aantal van mijn foto's 
 - De container voor machine learning (gezichtsherkenning, slim zoeken) is bewust weggelaten (`IMMICH_MACHINE_LEARNING_ENABLED=false`): die vraagt enkele GB RAM, en is voor mijn gebruik niet nodig.
 - `readTimeout: 600s` in Traefik, zodat grote video-uploads niet afgebroken worden.
 - Volumes: `immich-library` (de foto's) en `immich-db` (de database). Beide gaan mee in de backup. De ingebouwde database-backup van Immich staat ook aan.
+- De gsm-app op mijn OnePlus (Android) uploadde eerst niets: Android remde de app op de achtergrond af. Na het uitzetten van de batterijoptimalisatie voor Immich en het toestaan van toegang tot alle foto's werkt de automatische backup.
+- Monitor in Uptime Kuma op `/api/server/ping`, het adres dat Immich voorziet om te controleren of de server werkt.
 
 ---
 
-## Abo (eigen app)
+## Music-dashboard (eigen app)
 
 ### Algemeen doel
-*(volgt)*
+Een zelfgemaakte webapp op `music.lennyslab.be` die live toont wat ik op Spotify beluister: het nummer dat nu speelt (met een voortgangsbalk, het toestel en wat er hierna komt), mijn cijfers (minuten muziek, aantal artiesten), mijn toplijsten van de laatste 4 weken, 6 maanden en aller tijden, mijn recent beluisterde nummers, op welk uur ik het meest luister, nummers die ik al even niet meer hoorde en nieuwe artiesten. De pagina werkt zichzelf bij.
 
 ### Motivatie
-*(volgt)*
+> ✏️ *Pas dit aan in je eigen woorden.*
+
+Ik luister veel muziek, en Spotify toont mijn statistieken maar één keer per jaar (Wrapped). Met deze app zie ik ze altijd, en live. Ik koos voor Python met Flask, omdat dat eenvoudig en leesbaar is: de hele backend zit in één bestand dat ik volledig begrijp.
 
 ### Technische opmerkingen
-*(volgt)*
+- **Backend:** Python 3.13 met Flask (webserver) en requests (Spotify Web API), in `apps/music/app.py`. De backend geeft alleen JSON terug op `/api/now` (wat speelt er nu) en `/api/stats` (toplijsten en statistieken).
+- **Frontend:** `templates/index.html`, `static/style.css` en `static/app.js`. Het JavaScript vraagt `/api/now` elke 3 seconden en `/api/stats` elke 30 seconden op, en laat de voortgangsbalk elke seconde meelopen, zonder dat de pagina herlaadt. De indeling past zich aan op een gsm.
+- **Inloggen bij Spotify** via OAuth 2.0 *authorization code*, met een `state`-parameter tegen vervalste aanvragen. Client ID en Client Secret staan in `.env` op de server (`chmod 600`), niet in Git. Heeft een opgeslagen koppeling niet alle rechten (scopes) die de app vraagt, dan vraagt de app vanzelf om opnieuw te koppelen.
+- Het **token** wordt bewaard in het volume `music-data` (`/data`), en automatisch vernieuwd als het verloopt. De koppeling overleeft dus een herstart, en gaat mee in de backup.
+- **Caching:** antwoorden van Spotify worden kort hergebruikt (2 seconden voor het huidige nummer, 25 seconden voor de geschiedenis, 10 minuten voor de toplijsten). Zo blijft de app binnen de limieten van de API, ook als meerdere mensen kijken.
+- **Twee routers in Traefik** op hetzelfde adres: het dashboard is openbaar, maar `/login` en `/callback` hebben een hogere prioriteit (`priority=100`) en lopen via Authelia met 2FA. Alleen ik kan dus een account koppelen.
+- **Eigen `Dockerfile`** op basis van `python:3.13-slim`: de app draait met gunicorn (één proces met 4 threads, zodat de cache en de login-sessie in hetzelfde geheugen zitten), als niet-root-gebruiker, met een healthcheck op `/healthz`. Die gebruikt ook Uptime Kuma.
+- **Tests** met pytest voor de rekenfuncties en de routes (`apps/music/tests/`).
+- De app heeft **geen eigen database**: Spotify geeft alleen de laatste 50 nummers terug, en alles wordt live opgehaald. De applicatie met een database in deze opdracht is Immich.
 
 ---
 
@@ -176,31 +199,38 @@ Door het wildcard-record (`*`) werkt elk subdomein meteen. Een nieuwe dienst hee
           └──────┬──────┘
    ──────────────┴───────── netwerk "proxy" ─────────────
      │         │          │          │          │
-   info    Uptime Kuma  Syncthing  Immich    abo-app
-                                     │          │
-                                 ─internal─ ─internal─
-                                     │          │
-                                 Immich-db    abo-db
+   info    Uptime Kuma  Syncthing  Immich    music-app ──► Spotify API
+                                     │
+                              ── netwerk "internal" ──  (geen internet, niet bereikbaar van buiten)
+                                 │              │
+                            PostgreSQL     Redis (Valkey)
 ```
 
-## Server
+## Server opzetten
 - VPS bij Contabo (Cloud VPS), Ubuntu 24.04
 - Gebruiker `deploy` met sudo, inloggen enkel met SSH-sleutel
 - Root-login en wachtwoorden uitgeschakeld (`/etc/ssh/sshd_config.d/10-hardening.conf`)
 - Firewall (ufw): enkel 22, 80 en 443
 - Automatische beveiligingsupdates (unattended-upgrades)
-- 4 GB swap, als extra buffer wanneer er een ram tekort is en dat hij niet belangerijke zaken afsluit.
+- 4 GB swap, als extra buffer bij een tekort aan RAM, zodat de kernel geen belangrijke containers (zoals een database) afsluit.
 - Docker Engine + Compose plugin uit de officiële repository van Docker
+- De repository staat in `/opt/homelab`, backups komen in `/srv/backups`
+- Gedeeld netwerk voor alle webdiensten: `docker network create proxy`
 
 ## Diensten starten
 Elke dienst staat in een eigen map onder `stacks/`, met een eigen `docker-compose.yml`. Waar nodig staat er ook een `.env.example`, met de instellingen die op de server ingevuld moeten worden.
 
 ```
+apps/
+└── music/        broncode van mijn eigen app (Flask)
 stacks/
 ├── traefik/      reverse proxy en HTTPS
 ├── authelia/     login met 2FA
 ├── info/         deze infopagina
-└── ...
+├── uptime-kuma/  monitoring
+├── syncthing/    bestanden tussen pc en laptop
+├── immich/       foto's, met PostgreSQL en Redis
+└── music/        mijn eigen app
 ```
 
 Eerste keer, per dienst:
@@ -211,6 +241,24 @@ docker compose up -d
 ```
 
 Traefik moet als eerste gestart worden, omdat de andere diensten via Traefik bereikbaar worden.
+
+### Immich: databasewachtwoord
+```bash
+cd /opt/homelab/stacks/immich
+cp .env.example .env
+sed -i "s/VERANDER_MIJ/$(openssl rand -hex 24)/" .env   # vóór de eerste start
+chmod 600 .env
+docker compose up -d
+```
+
+### Music: Spotify-gegevens
+```bash
+cd /opt/homelab/stacks/music
+cp .env.example .env        # Client ID en Client Secret van developer.spotify.com invullen
+chmod 600 .env
+docker compose up -d --build
+```
+Daarna één keer koppelen via `https://music.lennyslab.be/login`. In het Spotify-dashboard moet `https://music.lennyslab.be/callback` als Redirect URI staan.
 
 ### Authelia: eenmalige extra stappen
 ```bash
@@ -237,6 +285,11 @@ docker compose exec authelia authelia storage user totp delete lenny --config /c
 
 ### Werkwijze met Git
 Elk onderdeel wordt op een aparte branch gemaakt, bijvoorbeeld `deel-traefik` of `deel-authelia`, en via een pull request samengevoegd met `main`. Zo bevat `main` altijd een werkende versie, en toont de Git-historiek per onderdeel wat er veranderde.
+
+Met `.gitattributes` worden alle tekstbestanden met Linux-regeleindes (LF) opgeslagen, zodat bestanden die op Windows bewerkt worden ook op de Linux-server werken.
+
+### Bereikbaarheid op het schoolnetwerk
+Het schoolnetwerk blokkeert `lennyslab.be` via een webfilter (FortiGuard), omdat het een nieuw geregistreerd domein is. Via een ander netwerk of 4G/5G werkt alles. Een herclassificatie is aangevraagd.
 
 ## CI/CD met GitHub Actions
 *(volgt)*
