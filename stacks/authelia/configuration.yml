@@ -20,14 +20,11 @@ authentication_backend:
 access_control:
   default_policy: deny
   rules:
-    - domain: 'status.{{ env "DOMAIN" }}'
-      resources:
-        - '^/api/push/.*$'
-      policy: bypass
     - domain:
         - 'traefik.{{ env "DOMAIN" }}'
         - 'status.{{ env "DOMAIN" }}'
         - 'sync.{{ env "DOMAIN" }}'
+        - 'backup.{{ env "DOMAIN" }}'
       policy: two_factor
     - domain: 'music.{{ env "DOMAIN" }}'
       resources:
