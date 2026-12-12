@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- De pagina ververst zichzelf elke 15 seconden. -->
+  <meta http-equiv="refresh" content="15">
+  <title>{% if now %}{{ now.name }} – {{ now.artists }}{% else %}Mijn muziek{% endif %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  {% if now %}
+    <div class="backdrop" style="background-image: url('{{ now.image }}')"></div>
+  {% else %}
+    <div class="backdrop"></div>
+  {% endif %}
+
+  <main>
+    <section class="panel player {% if now and now.is_playing %}playing{% endif %}">
+      <div class="sleeve">
+        <div class="disc"></div>
+        {% if now and now.image %}
+          <img class="cover" src="{{ now.image }}" alt="Albumhoes">
+        {% else %}
+          <div class="cover empty-cover">♪</div>
+        {% endif %}
+      </div>
+      <div>
+        {% if now %}
+          <p class="muted">{{ "Nu aan het spelen" if now.is_playing else "Gepauzeerd" }}</p>
+          <h1>{{ now.name }}</h1>
+          <p class="artist">{{ now.artists }}</p>
+          <div class="bar"><div style="width: {{ 100 * now.progress_ms // now.duration_ms }}%"></div></div>
+          <p class="muted small">{{ now.progress_ms | mmss }} / {{ now.duration_ms | mmss }}</p>
+        {% else %}
+          <p class="muted">Er speelt niets</p>
+          <h1>Stil</h1>
+          <p class="artist">Start iets in Spotify, dan verschijnt het hier vanzelf.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="panel numbers">
+      <div><b>{{ minutes }}</b><span>minuten muziek</span></div>
+      <div><b>{{ track_count }}</b><span>recente nummers</span></div>
+      <div><b>{{ artist_count }}</b><span>verschillende artiesten</span></div>
+    </section>
+
+    <section class="panel">
+      <h2>Toplijst</h2>
+      <nav class="periods">
+        {% for key, label in periods.items() %}
+          <a href="?periode={{ key }}" class="{% if key == period %}active{% endif %}">{{ label }}</a>
+        {% endfor %}
+      </nav>
+      <div class="columns">
+        <ol class="list">
+          {% for artist in top_artists %}
+            <li>
+              {% if artist.images %}<img class="round" src="{{ artist.images[-1].url }}" alt="">{% endif %}
+              <b>{{ artist.name }}</b>
+            </li>
+          {% endfor %}
+        </ol>
+        <ol class="list">
+          {% for track in top_tracks %}
+            <li>
+              <img src="{{ track.image }}" alt="">
+              <span><b>{{ track.name }}</b><br><small>{{ track.artists }}</small></span>
+            </li>
+          {% endfor %}
+        </ol>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Net beluisterd</h2>
+      <ul class="list">
+        {% for track in recent %}
+          <li>
+            <img src="{{ track.image }}" alt="">
+            <span><b>{{ track.name }}</b><br><small>{{ track.artists }}</small></span>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section class="panel wide">
+      <h2>Meest beluisterd, recent</h2>
+      {% for name, count in top_recent %}
+        <div class="row-bar">
+          <span>{{ name }}</span>
+          <div class="bar"><div style="width: {{ 100 * count // top_recent[0][1] }}%"></div></div>
+          <span class="muted">{{ count }}×</span>
+        </div>
+      {% endfor %}
+
+      <h2>Per uur</h2>
+      <div class="hours">
+        {% for count in hours %}
+          <div style="height: {{ 100 * count // max_hour }}%" title="{{ loop.index0 }}u: {{ count }} nummers"></div>
+        {% endfor %}
+      </div>
+      <div class="hour-labels"><span>0u</span><span>6u</span><span>12u</span><span>18u</span><span>24u</span></div>
+    </section>
+  </main>
+</body>
+</html>

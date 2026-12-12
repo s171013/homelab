@@ -28,7 +28,10 @@ access_control:
         - 'traefik.{{ env "DOMAIN" }}'
         - 'status.{{ env "DOMAIN" }}'
         - 'sync.{{ env "DOMAIN" }}'
-        - 'abo.{{ env "DOMAIN" }}'
+      policy: two_factor
+    - domain: 'music.{{ env "DOMAIN" }}'
+      resources:
+        - '^/(login|callback)([?].*)?$'
       policy: two_factor
 
 session:

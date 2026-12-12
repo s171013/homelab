@@ -4,7 +4,9 @@
 !*.env.example
 secrets/
 stacks/authelia/users_database.yml
-stacks/abo/.tag
+spotify-token.json
 
 # Lokale bestanden
+__pycache__/
+.pytest_cache/
 node_modules/

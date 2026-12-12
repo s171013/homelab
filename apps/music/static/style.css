@@ -1,0 +1,252 @@
+/* Kleuren op één plaats, zodat je ze makkelijk kan aanpassen. */
+:root {
+  --text: #f4f5f8;
+  --muted: rgba(244, 245, 248, 0.6);
+  --blue: #6fa8ff;
+  --glass: rgba(120, 165, 255, 0.1);
+  --edge: rgba(160, 200, 255, 0.2);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: var(--text);
+  background: #0a1430;
+  min-height: 100vh;
+}
+
+/* Achtergrond: de albumhoes, sterk vervaagd, met een blauwe laag erover. */
+.backdrop {
+  position: fixed;
+  inset: -10%;
+  z-index: -1;
+  background: #0b1636 center / cover;
+  filter: blur(60px) brightness(0.5);
+}
+.backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 40, 120, 0.6);
+}
+
+main {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+main.center {
+  grid-template-columns: 1fr;
+  max-width: 420px;
+  min-height: 100vh;
+  align-content: center;
+  text-align: center;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+/* Een "glazen" paneel. */
+.panel {
+  background: var(--glass);
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  padding: 22px;
+  backdrop-filter: blur(20px);
+}
+
+h1 {
+  font-size: 40px;
+  line-height: 1.1;
+  margin: 6px 0;
+}
+h2 {
+  font-size: 15px;
+  color: var(--muted);
+  margin: 0 0 14px;
+}
+h2:not(:first-child) {
+  margin-top: 24px;
+}
+.muted {
+  color: var(--muted);
+}
+.small {
+  font-size: 13px;
+}
+.artist {
+  font-size: 18px;
+  color: var(--muted);
+}
+
+/* ---------- nu aan het spelen, met de vinylplaat ---------- */
+.player {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 80px;
+}
+.sleeve {
+  position: relative;
+  width: 220px;
+  height: 220px;
+  flex-shrink: 0;
+}
+.cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 10px;
+  z-index: 2;
+}
+.empty-cover {
+  display: grid;
+  place-items: center;
+  font-size: 48px;
+  background: var(--glass);
+}
+.disc {
+  position: absolute;
+  inset: 5%;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, #111 0 2px, #1c1c22 2px 3px);
+  transition: transform 1s;
+}
+/* Speelt er muziek? Dan schuift de plaat uit de hoes. */
+.playing .disc {
+  transform: translateX(45%);
+}
+
+/* ---------- balkjes ---------- */
+.bar {
+  height: 6px;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+  overflow: hidden;
+  margin: 14px 0 6px;
+}
+.bar div {
+  height: 100%;
+  background: var(--blue);
+}
+.row-bar {
+  display: grid;
+  grid-template-columns: 140px 1fr 30px;
+  gap: 10px;
+  align-items: center;
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+.row-bar .bar {
+  margin: 0;
+}
+
+/* ---------- cijfers ---------- */
+.numbers {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-around;
+  text-align: center;
+}
+.numbers b {
+  display: block;
+  font-size: 32px;
+}
+.numbers span {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* ---------- lijsten ---------- */
+.list {
+  list-style: none;
+}
+.list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+}
+.list img {
+  width: 42px;
+  height: 42px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.list img.round {
+  border-radius: 50%;
+}
+.list small {
+  color: var(--muted);
+}
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+/* ---------- periodeknoppen ---------- */
+.periods {
+  margin-bottom: 14px;
+}
+.periods a,
+.button {
+  display: inline-block;
+  color: var(--text);
+  text-decoration: none;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-size: 14px;
+}
+.periods a.active,
+.button {
+  background: var(--blue);
+  color: #08142f;
+  font-weight: 600;
+}
+
+/* ---------- grafiek per uur ---------- */
+.hours {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 110px;
+}
+.hours div {
+  flex: 1;
+  min-height: 2px;
+  background: var(--blue);
+  border-radius: 3px 3px 0 0;
+}
+.hour-labels {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+/* Op een gsm alles onder elkaar. */
+@media (max-width: 760px) {
+  main,
+  .columns {
+    grid-template-columns: 1fr;
+  }
+  .player {
+    flex-direction: column;
+    gap: 24px;
+    text-align: center;
+  }
+}
