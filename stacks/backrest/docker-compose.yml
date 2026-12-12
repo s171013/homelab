@@ -1,0 +1,40 @@
+services:
+  backrest:
+    image: ghcr.io/garethgeorge/backrest:v1.12.1
+    hostname: homelab
+    restart: unless-stopped
+    environment:
+      BACKREST_PORT: 0.0.0.0:9898
+      BACKREST_DATA: /data
+      BACKREST_CONFIG: /config/config.json
+      XDG_CACHE_HOME: /cache
+      TMPDIR: /tmp
+      TZ: Europe/Brussels
+    volumes:
+      # Instellingen en gegevens van Backrest zelf
+      - backrest-data:/data
+      - backrest-config:/config
+      - backrest-cache:/cache
+      - backrest-tmp:/tmp
+      # Wat gebackupt wordt: alleen lezen
+      - /var/lib/docker/volumes:/source/volumes:ro
+      - /opt/homelab:/source/homelab:ro
+      # Waar de backups komen
+      - /srv/backups:/repos
+    networks:
+      - proxy
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.backup.rule=Host(`backup.${DOMAIN}`)
+      - traefik.http.routers.backup.middlewares=auth@file
+      - traefik.http.services.backup.loadbalancer.server.port=9898
+
+volumes:
+  backrest-data:
+  backrest-config:
+  backrest-cache:
+  backrest-tmp:
+
+networks:
+  proxy:
+    external: true
