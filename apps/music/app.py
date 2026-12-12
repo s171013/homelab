@@ -1,4 +1,8 @@
-"""Spotify-dashboard: toont live wat ik op Spotify beluister."""
+"""Muziek-dashboard: toont live wat ik op Spotify beluister.
+
+De webpagina (templates/index.html + static/app.js) vraagt elke paar seconden
+gegevens op bij deze app via /api/now en /api/stats. Deze app haalt ze op bij Spotify.
+"""
 
 import json
 import os
@@ -9,7 +13,7 @@ from datetime import datetime
 from urllib.parse import urlencode
 
 import requests
-from flask import Flask, redirect, render_template, request, session
+from flask import Flask, jsonify, redirect, render_template, request, session
 
 # ---------------------------------------------------------------- instellingen
 
@@ -19,11 +23,18 @@ PUBLIC_URL = os.environ.get("PUBLIC_URL", "http://127.0.0.1:8000")
 TOKEN_FILE = os.environ.get("TOKEN_FILE", "spotify-token.json")
 
 REDIRECT_URI = PUBLIC_URL + "/callback"
-SCOPES = "user-read-recently-played user-top-read user-read-currently-playing"
-PERIODS = {"short_term": "4 weken", "medium_term": "6 maanden", "long_term": "Altijd"}
+SCOPES = (
+    "user-read-recently-played user-top-read "
+    "user-read-currently-playing user-read-playback-state"
+)
+PERIODS = ["short_term", "medium_term", "long_term"]  # 4 weken, 6 maanden, altijd
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+
+
+class NotConnected(Exception):
+    """Er is nog geen Spotify-account gekoppeld."""
 
 
 # ---------------------------------------------------------------- token
@@ -58,7 +69,7 @@ def access_token():
     """Geef een geldig access token, en vernieuw het als het (bijna) verlopen is."""
     token = load_token()
     if token is None:
-        return None
+        raise NotConnected()
     if time.time() > token["expires_at"] - 60:
         new = ask_spotify_for_token(
             {"grant_type": "refresh_token", "refresh_token": token["refresh_token"]}
@@ -92,23 +103,26 @@ def spotify_get(path, max_age):
     return data
 
 
+def pick_image(images):
+    """Spotify geeft afbeeldingen van groot naar klein. We nemen een middelgrote."""
+    if not images:
+        return ""
+    return images[1]["url"] if len(images) > 1 else images[0]["url"]
+
+
 def simple_track(track):
     """Haal uit een (groot) track-object van Spotify alleen wat we tonen."""
-    images = track["album"]["images"]
     return {
         "id": track["id"],
         "name": track["name"],
         "artists": ", ".join(artist["name"] for artist in track["artists"]),
-        "image": images[0]["url"] if images else "",
+        "album": track["album"]["name"],
+        "image": pick_image(track["album"]["images"]),
         "duration_ms": track["duration_ms"],
     }
 
 
 # ---------------------------------------------------------------- berekeningen
-
-def total_minutes(tracks):
-    return round(sum(track["duration_ms"] for track in tracks) / 60000)
-
 
 def plays_per_hour(played_at_list):
     """Tel hoeveel nummers er per uur van de dag (0 tot 23) gespeeld zijn."""
@@ -128,56 +142,110 @@ def count_artists(tracks):
     return artists
 
 
-def mmss(ms):
-    """Zet milliseconden om naar m:ss, bijvoorbeeld 215000 -> 3:35."""
-    seconds = ms // 1000
-    return f"{seconds // 60}:{seconds % 60:02d}"
+def totals(tracks):
+    total_ms = sum(track["duration_ms"] for track in tracks)
+    return {
+        "tracks": len(tracks),
+        "minutes": round(total_ms / 60000),
+        "artists": len(count_artists(tracks)),
+        "avg": round(total_ms / len(tracks) / 1000) if tracks else 0,  # in seconden
+    }
 
 
-app.jinja_env.filters["mmss"] = mmss
+def insights(recent, favourite_now, favourite_ever):
+    """Een paar opvallende feiten, als gewone zinnen."""
+    lines = []
+    if recent:
+        name, count = count_artists(recent).most_common(1)[0]
+        lines.append(f"{name} kwam {count} keer voorbij in je laatste {len(recent)} nummers.")
+    if favourite_now and favourite_ever:
+        if favourite_now == favourite_ever:
+            lines.append(f"{favourite_now} is al heel lang je nummer één.")
+        else:
+            lines.append(
+                f"Je all-time favoriet is {favourite_ever}, "
+                f"maar de laatste weken luister je vooral {favourite_now}."
+            )
+    return lines
 
 
 # ---------------------------------------------------------------- pagina's
 
 @app.route("/")
-def dashboard():
-    if load_token() is None:
-        return render_template("login.html")
+def index():
+    return render_template("index.html")
 
-    period = request.args.get("periode", "short_term")
-    if period not in PERIODS:
-        period = "short_term"
 
-    playing = spotify_get("/me/player/currently-playing", max_age=5)
-    now = None
-    if playing and playing.get("currently_playing_type") == "track" and playing.get("item"):
-        now = simple_track(playing["item"])
-        now["is_playing"] = playing["is_playing"]
-        now["progress_ms"] = playing.get("progress_ms") or 0
+@app.route("/api/now")
+def now_playing():
+    """Wat speelt er nu? Wordt elke 3 seconden opgevraagd door de pagina."""
+    player = spotify_get("/me/player", max_age=2)
+    if not player or player.get("currently_playing_type") != "track" or not player.get("item"):
+        return jsonify(track=None)
 
-    recent_items = spotify_get("/me/player/recently-played?limit=50", max_age=30)["items"]
-    recent = [simple_track(item["track"]) for item in recent_items]
-    played_at = [item["played_at"] for item in recent_items]
+    track = simple_track(player["item"])
+    track["image"] = player["item"]["album"]["images"][0]["url"]  # grote hoes voor de speler
+    track["is_playing"] = player["is_playing"]
+    track["progress_ms"] = player.get("progress_ms") or 0
+    track["device"] = (player.get("device") or {}).get("name", "")
+    track["shuffle"] = player.get("shuffle_state", False)
 
-    top_artists = spotify_get(f"/me/top/artists?time_range={period}&limit=10", max_age=600)
-    top_tracks = spotify_get(f"/me/top/tracks?time_range={period}&limit=10", max_age=600)
+    # Wat komt er hierna? Dat is een extraatje: lukt het niet, dan tonen we het niet.
+    try:
+        queue = spotify_get("/me/player/queue", max_age=10)
+        upcoming = [t for t in queue["queue"] if t.get("type") == "track" and t["id"] != track["id"]]
+        track["next"] = [simple_track(t) for t in upcoming[:1]]
+    except requests.RequestException:
+        track["next"] = []
+    return jsonify(track=track)
 
-    hours = plays_per_hour(played_at)
-    artists = count_artists(recent)
-    return render_template(
-        "index.html",
-        now=now,
+
+@app.route("/api/stats")
+def stats():
+    """Alle statistieken. Wordt elke 30 seconden opgevraagd door de pagina."""
+    me = spotify_get("/me", max_age=600)
+    recent_items = spotify_get("/me/player/recently-played?limit=50", max_age=25)["items"]
+    recent = [simple_track(item["track"]) | {"played_at": item["played_at"]} for item in recent_items]
+
+    tops = {}
+    for period in PERIODS:
+        artists = spotify_get(f"/me/top/artists?time_range={period}&limit=10", max_age=600)
+        tracks = spotify_get(f"/me/top/tracks?time_range={period}&limit=50", max_age=600)
+        tops[period] = {
+            "artists": [
+                {"name": a["name"], "image": pick_image(a["images"])} for a in artists["items"]
+            ],
+            "tracks": [simple_track(t) for t in tracks["items"]],
+        }
+
+    # Vergeten favorieten: all-time toppers die niet bij je recente nummers staan.
+    recent_ids = {track["id"] for track in recent}
+    forgotten = [t for t in tops["long_term"]["tracks"] if t["id"] not in recent_ids]
+
+    # Nieuw ontdekt: recent gehoorde artiesten die in geen enkele toplijst staan.
+    known = {a["name"] for period in PERIODS for a in tops[period]["artists"]}
+    discoveries = [
+        {"name": name, "count": count}
+        for name, count in count_artists(recent).most_common()
+        if name not in known
+    ]
+
+    for period in PERIODS:
+        tops[period]["tracks"] = tops[period]["tracks"][:10]
+
+    favourite_now = tops["short_term"]["artists"][0]["name"] if tops["short_term"]["artists"] else None
+    favourite_ever = tops["long_term"]["artists"][0]["name"] if tops["long_term"]["artists"] else None
+
+    return jsonify(
+        user=me.get("display_name") or me["id"],
         recent=recent[:10],
-        track_count=len(recent),
-        minutes=total_minutes(recent),
-        artist_count=len(artists),
-        top_recent=artists.most_common(5),
-        hours=hours,
-        max_hour=max(hours) or 1,
-        top_artists=top_artists["items"],
-        top_tracks=[simple_track(track) for track in top_tracks["items"]],
-        period=period,
-        periods=PERIODS,
+        totals=totals(recent),
+        hours=plays_per_hour([item["played_at"] for item in recent_items]),
+        tops=tops,
+        forgotten=forgotten[:4],
+        discoveries=discoveries[:8],
+        insights=insights(recent, favourite_now, favourite_ever),
+        updated=datetime.now().strftime("%H:%M"),
     )
 
 
@@ -216,15 +284,23 @@ def callback():
     return redirect("/")
 
 
-@app.errorhandler(requests.RequestException)
-def spotify_error(error):
-    """Als Spotify niet antwoordt of een fout geeft, tonen we een nette melding."""
-    return render_template("error.html", error=error), 502
-
-
 @app.route("/healthz")
 def healthz():
     return "ok"
+
+
+# ---------------------------------------------------------------- foutmeldingen
+
+@app.errorhandler(NotConnected)
+def not_connected(error):
+    # De pagina toont dan de knop "Koppel Spotify".
+    return jsonify(login=True), 401
+
+
+@app.errorhandler(requests.RequestException)
+def spotify_error(error):
+    # De pagina toont dan een melding, en probeert het later opnieuw.
+    return jsonify(error=str(error)), 502
 
 
 if __name__ == "__main__":

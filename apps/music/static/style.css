@@ -1,252 +1,614 @@
-/* Kleuren op één plaats, zodat je ze makkelijk kan aanpassen. */
 :root {
-  --text: #f4f5f8;
-  --muted: rgba(244, 245, 248, 0.6);
-  --blue: #6fa8ff;
-  --glass: rgba(120, 165, 255, 0.1);
+  --glass: rgba(120, 165, 255, 0.09);
+  --glass-strong: rgba(140, 180, 255, 0.16);
   --edge: rgba(160, 200, 255, 0.2);
+  --blue: #6fa8ff;
+  --blue-bright: #9cc4ff;
+  --text: #f4f5f8;
+  --soft: rgba(244, 245, 248, 0.66);
+  --faint: rgba(244, 245, 248, 0.4);
+  --up: #8fe3b5;
+  --down: #f2a3ae;
+  --font: "Manrope", "Segoe UI", system-ui, sans-serif;
 }
-
 * {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
-
-body {
-  font-family: "Segoe UI", system-ui, sans-serif;
-  color: var(--text);
+[hidden] {
+  display: none !important;
+}
+html {
   background: #0a1430;
+}
+body {
+  font-family: var(--font);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.5;
   min-height: 100vh;
 }
+img {
+  display: block;
+}
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
 
-/* Achtergrond: de albumhoes, sterk vervaagd, met een blauwe laag erover. */
+/* ------------------------------------------------ achtergrond: vervaagde albumhoes */
 .backdrop {
   position: fixed;
-  inset: -10%;
+  inset: 0;
   z-index: -1;
-  background: #0b1636 center / cover;
-  filter: blur(60px) brightness(0.5);
+  overflow: hidden;
+  background: #0b1636;
+}
+.backdrop div {
+  position: absolute;
+  inset: -15%;
+  background-size: cover;
+  background-position: center;
+  filter: blur(70px) saturate(1.35) brightness(0.55);
+  transform: scale(1.1);
+  opacity: 0;
+  transition: opacity 1.6s ease;
+}
+.backdrop div.show {
+  opacity: 1;
 }
 .backdrop::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: rgba(15, 40, 120, 0.6);
+  background: linear-gradient(
+    180deg,
+    rgba(20, 52, 140, 0.55) 0%,
+    rgba(8, 20, 60, 0.8) 100%
+  );
+}
+.backdrop .fallback {
+  background:
+    radial-gradient(60% 60% at 20% 15%, #2f5bd3 0%, transparent 70%),
+    radial-gradient(55% 55% at 85% 85%, #1b3c9e 0%, transparent 70%), #0b1636;
+  opacity: 1;
+  filter: none;
 }
 
-main {
-  max-width: 1100px;
+.shell {
+  max-width: 1320px;
   margin: 0 auto;
-  padding: 24px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 18px;
+  padding: 24px clamp(16px, 3vw, 36px) 40px;
 }
-main.center {
-  grid-template-columns: 1fr;
-  max-width: 420px;
-  min-height: 100vh;
-  align-content: center;
-  text-align: center;
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.topbar h2 {
+  font-size: 15px;
+  font-weight: 700;
+}
+.live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--soft);
+}
+.live i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--blue-bright);
+}
+.live.off i {
+  background: var(--down);
 }
 
-.wide {
-  grid-column: 1 / -1;
-}
-
-/* Een "glazen" paneel. */
 .panel {
   background: var(--glass);
   border: 1px solid var(--edge);
-  border-radius: 20px;
+  border-radius: 22px;
+  backdrop-filter: blur(24px) saturate(1.2);
+  -webkit-backdrop-filter: blur(24px) saturate(1.2);
   padding: 22px;
-  backdrop-filter: blur(20px);
+  min-width: 0;
 }
-
-h1 {
-  font-size: 40px;
-  line-height: 1.1;
-  margin: 6px 0;
-}
-h2 {
-  font-size: 15px;
-  color: var(--muted);
-  margin: 0 0 14px;
-}
-h2:not(:first-child) {
-  margin-top: 24px;
-}
-.muted {
-  color: var(--muted);
-}
-.small {
-  font-size: 13px;
-}
-.artist {
-  font-size: 18px;
-  color: var(--muted);
-}
-
-/* ---------- nu aan het spelen, met de vinylplaat ---------- */
-.player {
-  grid-column: 1 / -1;
+.panel h3 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--soft);
+  margin-bottom: 14px;
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: 80px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.grid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(12, 1fr);
+}
+.span-8 {
+  grid-column: span 8;
+}
+.span-4 {
+  grid-column: span 4;
+}
+.span-6 {
+  grid-column: span 6;
+}
+
+/* ------------------------------------------------ nu aan het spelen */
+.player {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: clamp(24px, 4vw, 56px);
+  align-items: center;
+  padding: 28px;
 }
 .sleeve {
   position: relative;
-  width: 220px;
-  height: 220px;
-  flex-shrink: 0;
+  width: clamp(170px, 19vw, 250px);
+  aspect-ratio: 1;
 }
-.cover {
+.sleeve .cover {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: 10px;
+  border-radius: 12px;
   z-index: 2;
+  box-shadow: 0 24px 50px -18px rgba(0, 0, 0, 0.7);
+  background: var(--glass-strong);
 }
-.empty-cover {
+.sleeve .cover.ph {
   display: grid;
   place-items: center;
-  font-size: 48px;
-  background: var(--glass);
+  font-size: 40px;
+  color: var(--faint);
 }
 .disc {
   position: absolute;
   inset: 5%;
   border-radius: 50%;
-  background: repeating-radial-gradient(circle, #111 0 2px, #1c1c22 2px 3px);
-  transition: transform 1s;
+  z-index: 1;
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, 0.85) 0 3%, transparent 3.5%),
+    radial-gradient(circle, #2a2c36 0 16%, transparent 16.5%),
+    repeating-radial-gradient(circle, #111216 0 2px, #1b1c22 2px 3px);
+  box-shadow: 0 14px 34px -12px rgba(0, 0, 0, 0.75);
+  transition: transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-/* Speelt er muziek? Dan schuift de plaat uit de hoes. */
+.disc::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 20deg,
+    transparent 0 40deg,
+    rgba(255, 255, 255, 0.09) 60deg,
+    transparent 80deg 220deg,
+    rgba(255, 255, 255, 0.06) 240deg,
+    transparent 260deg
+  );
+}
 .playing .disc {
-  transform: translateX(45%);
+  transform: translateX(40%);
+}
+.playing .disc::after {
+  animation: spin 1.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .disc,
+  .backdrop div {
+    transition: none;
+  }
+  .playing .disc::after {
+    animation: none;
+  }
 }
 
-/* ---------- balkjes ---------- */
-.bar {
-  height: 6px;
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 3px;
-  overflow: hidden;
-  margin: 14px 0 6px;
+.meta {
+  min-width: 0;
+  padding-left: clamp(0px, 4vw, 60px);
 }
-.bar div {
-  height: 100%;
-  background: var(--blue);
-}
-.row-bar {
-  display: grid;
-  grid-template-columns: 140px 1fr 30px;
-  gap: 10px;
+.state {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--soft);
+  display: inline-flex;
   align-items: center;
-  font-size: 14px;
-  margin-bottom: 10px;
+  gap: 8px;
 }
-.row-bar .bar {
-  margin: 0;
+.eq {
+  display: inline-flex;
+  gap: 2px;
+  align-items: flex-end;
+  height: 12px;
 }
-
-/* ---------- cijfers ---------- */
-.numbers {
-  grid-column: 1 / -1;
+.eq span {
+  width: 3px;
+  background: var(--blue-bright);
+  border-radius: 1px;
+  animation: eq 1s ease-in-out infinite;
+}
+.eq span:nth-child(2) {
+  animation-delay: -0.4s;
+}
+.eq span:nth-child(3) {
+  animation-delay: -0.7s;
+}
+@keyframes eq {
+  0%,
+  100% {
+    height: 30%;
+  }
+  50% {
+    height: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eq span {
+    animation: none;
+    height: 70%;
+  }
+}
+.meta h1 {
+  font-size: clamp(30px, 4.2vw, 54px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+  margin: 8px 0 6px;
+  overflow-wrap: anywhere;
+}
+.meta .by {
+  font-size: clamp(16px, 1.6vw, 19px);
+  color: var(--soft);
+  font-weight: 500;
+}
+.progress {
+  margin-top: 22px;
+  max-width: 560px;
+}
+.progress .line {
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+.progress .line div {
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, var(--blue), var(--blue-bright));
+  border-radius: 3px;
+}
+.progress .times {
   display: flex;
-  justify-content: space-around;
-  text-align: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--faint);
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
 }
-.numbers b {
-  display: block;
-  font-size: 32px;
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
 }
-.numbers span {
-  color: var(--muted);
-  font-size: 14px;
+.pills span {
+  font-size: 13px;
+  color: var(--soft);
+  background: var(--glass);
+  border: 1px solid var(--edge);
+  padding: 5px 12px;
+  border-radius: 999px;
 }
-
-/* ---------- lijsten ---------- */
-.list {
-  list-style: none;
-}
-.list li {
+.upnext {
+  margin-top: 18px;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 6px 0;
+  font-size: 14px;
+  min-width: 0;
 }
-.list img {
-  width: 42px;
-  height: 42px;
+.upnext img,
+.upnext .ph {
+  width: 36px;
+  height: 36px;
   border-radius: 6px;
   object-fit: cover;
+  background: var(--glass-strong);
+  flex-shrink: 0;
 }
-.list img.round {
-  border-radius: 50%;
+.upnext div {
+  min-width: 0;
 }
-.list small {
-  color: var(--muted);
+.upnext small {
+  color: var(--faint);
+  display: block;
+  font-size: 12px;
 }
-.columns {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 18px;
+.upnext b {
+  font-weight: 600;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* ---------- periodeknoppen ---------- */
-.periods {
-  margin-bottom: 14px;
+/* ------------------------------------------------ cijfers */
+.numbers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--edge);
+  border-radius: 14px;
+  overflow: hidden;
 }
-.periods a,
-.button {
-  display: inline-block;
-  color: var(--text);
-  text-decoration: none;
-  border: 1px solid var(--edge);
-  border-radius: 999px;
-  padding: 5px 14px;
+.numbers div {
+  background: rgba(8, 20, 60, 0.35);
+  padding: 16px;
+}
+.numbers b {
+  display: block;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+.numbers span {
+  font-size: 13px;
+  color: var(--soft);
+}
+.peak {
+  margin-top: 16px;
   font-size: 14px;
+  color: var(--soft);
 }
-.periods a.active,
-.button {
-  background: var(--blue);
-  color: #08142f;
+.peak b {
+  color: var(--text);
   font-weight: 600;
 }
 
-/* ---------- grafiek per uur ---------- */
-.hours {
-  display: flex;
-  align-items: flex-end;
-  gap: 3px;
-  height: 110px;
+/* ------------------------------------------------ lijsten */
+.seg {
+  display: inline-flex;
+  background: rgba(5, 15, 45, 0.35);
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  padding: 3px;
 }
-.hours div {
-  flex: 1;
-  min-height: 2px;
+.seg button {
+  background: none;
+  border: 0;
+  color: var(--soft);
+  font: 600 12.5px var(--font);
+  padding: 5px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.seg button[aria-pressed="true"] {
   background: var(--blue);
-  border-radius: 3px 3px 0 0;
+  color: #08142f;
 }
-.hour-labels {
+.controls {
   display: flex;
-  justify-content: space-between;
-  color: var(--muted);
-  font-size: 12px;
-  margin-top: 4px;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
-/* Op een gsm alles onder elkaar. */
-@media (max-width: 760px) {
-  main,
-  .columns {
+.rows {
+  list-style: none;
+}
+.rows li {
+  display: grid;
+  grid-template-columns: 24px 44px 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 7px 6px;
+  border-radius: 10px;
+}
+.rows li:hover {
+  background: rgba(140, 180, 255, 0.08);
+}
+.rows.plain li {
+  grid-template-columns: 44px 1fr auto;
+}
+.rows .n {
+  color: var(--faint);
+  font-weight: 700;
+  font-size: 14px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.rows img,
+.rows .ph {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--glass-strong);
+}
+.rows .round {
+  border-radius: 50%;
+}
+.ph {
+  display: grid;
+  place-items: center;
+  color: var(--faint);
+}
+.t {
+  min-width: 0;
+}
+.t b,
+.t span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.t b {
+  font-weight: 600;
+}
+.t span {
+  color: var(--soft);
+  font-size: 13px;
+}
+.rows time {
+  font-size: 12px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.hours {
+  display: grid;
+  grid-template-columns: repeat(24, 1fr);
+  gap: 4px;
+  align-items: end;
+  height: 120px;
+}
+.hours div {
+  background: rgba(111, 168, 255, 0.35);
+  border-radius: 4px 4px 1px 1px;
+  min-height: 3px;
+  transition: height 0.6s;
+}
+.hours div.top {
+  background: var(--blue-bright);
+}
+.hlabels {
+  display: grid;
+  grid-template-columns: repeat(24, 1fr);
+  gap: 4px;
+  font-size: 11px;
+  color: var(--faint);
+  margin-top: 6px;
+}
+
+.facts {
+  list-style: none;
+  display: grid;
+  gap: 12px;
+}
+.facts li {
+  font-size: 15px;
+  line-height: 1.5;
+  padding-left: 14px;
+  border-left: 2px solid var(--edge);
+  color: var(--soft);
+}
+.facts li:first-child {
+  color: var(--text);
+  border-left-color: var(--blue-bright);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tags span {
+  font-size: 13px;
+  background: var(--glass-strong);
+  border: 1px solid var(--edge);
+  padding: 5px 12px;
+  border-radius: 999px;
+}
+.tags small {
+  color: var(--faint);
+  margin-left: 4px;
+}
+.sub {
+  font-size: 13px;
+  color: var(--faint);
+  margin: -8px 0 12px;
+}
+.empty {
+  color: var(--faint);
+  font-size: 14px;
+}
+
+.error {
+  background: rgba(242, 163, 174, 0.16);
+  border: 1px solid rgba(242, 163, 174, 0.4);
+  color: var(--text);
+  border-radius: 14px;
+  padding: 12px 16px;
+  margin-bottom: 18px;
+}
+footer {
+  color: var(--faint);
+  font-size: 12px;
+  text-align: center;
+  margin-top: 26px;
+}
+
+.login {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.login .panel {
+  text-align: center;
+  padding: 40px;
+  max-width: 420px;
+}
+.login h1 {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.login p {
+  color: var(--soft);
+  margin: 8px 0 22px;
+}
+.login a {
+  display: inline-block;
+  background: var(--blue);
+  color: #08142f;
+  font-weight: 700;
+  padding: 11px 24px;
+  border-radius: 999px;
+  text-decoration: none;
+}
+
+@media (max-width: 1080px) {
+  .span-8,
+  .span-4,
+  .span-6 {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 640px) {
+  .player {
     grid-template-columns: 1fr;
   }
-  .player {
-    flex-direction: column;
-    gap: 24px;
-    text-align: center;
+  .meta {
+    padding-left: 0;
+  }
+  .playing .disc {
+    transform: translateX(30%);
+  }
+  .hours,
+  .hlabels {
+    gap: 2px;
   }
 }
