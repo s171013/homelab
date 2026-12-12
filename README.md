@@ -123,13 +123,21 @@ Ik zocht al lang een tool om bestanden tussen men pc en laptop te syncen. Nu ik 
 ## Immich
 
 ### Algemeen doel
-*(volgt)*
+Immich is een self-hosted alternatief voor bijvoorbeeld Google foto's.  De app op mijn gsm maakt automatisch een backup van mijn foto's en video's naar mijn server. Via `fotos.lennyslab.be` kan ik ze bekijken, in albums ordenen en delen. Immich gebruikt een PostgreSQL-database voor de gegevens over de foto's, en Redis (Valkey) als wachtrij voor achtergrondtaken, zoals het maken van miniaturen.
 
 ### Motivatie
-*(volgt)*
+Ik heb een paar weken geleden het probleem gehad dat een aantal van mijn foto's corrupt waren, deze waren dan ook overgenomen in Google foto's. Dit wil ik nu dus tegen gaan door ze zelf te backupen, wat ook nog eens heel makkelijk is door de optie via immich
 
 ### Technische opmerkingen
-*(volgt)*
+- Drie containers: `immich-server`, `database` (PostgreSQL met de vectorextensies die Immich nodig heeft) en `redis` (Valkey).
+- De database en Redis hangen alleen aan het netwerk `internal` (`internal: true`): geen internettoegang, en niet bereikbaar voor Traefik of van buitenaf. Alleen `immich-server` hangt aan zowel `proxy` als `internal`. Dit is de applicatie met een niet-publieke database uit de opdracht.
+- Healthchecks op de database (`pg_isready`) en Redis (`valkey-cli ping`), met `depends_on: condition: service_healthy`: de server start pas als beide echt klaar zijn.
+- Immich staat **niet** achter Authelia, omdat de gsm-app geen loginpagina van een andere dienst ondersteunt. Immich heeft een eigen login met een sterk wachtwoord. De eerste gebruiker is admin.
+- Het databasewachtwoord wordt op de server gegenereerd met `openssl rand -hex 24`, en staat alleen in `.env` (`chmod 600`), niet in Git.
+- De images van de database en Valkey zijn vastgezet op een digest (`@sha256:...`), zoals Immich aanraadt. Een update van de database gebeurt zo nooit per ongeluk.
+- De container voor machine learning (gezichtsherkenning, slim zoeken) is bewust weggelaten (`IMMICH_MACHINE_LEARNING_ENABLED=false`): die vraagt enkele GB RAM, en is voor mijn gebruik niet nodig.
+- `readTimeout: 600s` in Traefik, zodat grote video-uploads niet afgebroken worden.
+- Volumes: `immich-library` (de foto's) en `immich-db` (de database). Beide gaan mee in de backup. De ingebouwde database-backup van Immich staat ook aan.
 
 ---
 
