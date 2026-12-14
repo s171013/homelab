@@ -20,6 +20,15 @@ authentication_backend:
 access_control:
   default_policy: deny
   rules:
+    # Gastaccount voor de lectoren: alleen een wachtwoord, geen 2FA
+    - domain:
+        - 'traefik.{{ env "DOMAIN" }}'
+        - 'status.{{ env "DOMAIN" }}'
+        - 'sync.{{ env "DOMAIN" }}'
+        - 'backup.{{ env "DOMAIN" }}'
+      subject: 'group:lectoren'
+      policy: one_factor
+    # Alle andere gebruikers: wachtwoord + 2FA
     - domain:
         - 'traefik.{{ env "DOMAIN" }}'
         - 'status.{{ env "DOMAIN" }}'

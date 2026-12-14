@@ -61,6 +61,7 @@ Ik koos Authelia boven Authentik, omdat Authentik een aparte databaseserver en m
 ### Technische opmerkingen
 - **`default_policy: deny`**: alles wat niet expliciet in de regels staat, wordt geweigerd. Zo blijft niets per ongeluk open staan.
 - **`two_factor`** voor `traefik.`, `status.`, `sync.` en `backup.`, en voor de paden `/login` en `/callback` van `music.` (het koppelen van een Spotify-account).
+- **Gastaccount `lector`** in de groep `lectoren`, voor de beoordeling van dit project. Een aparte regel geeft die groep toegang tot `traefik.`, `status.`, `sync.` en `backup.` met alleen een wachtwoord (`one_factor`), omdat de lectoren mijn authenticator-app niet hebben. Mijn eigen account houdt 2FA. Authelia neemt de eerste regel die past, daarom staat de regel voor `lectoren` bovenaan. Het koppelen van Spotify (`music./login`) blijft voor iedereen 2FA. Na de beoordeling wordt het account verwijderd.
 - **Geen uitzonderingen (bypass)**: Backrest meldt zijn backups aan Uptime Kuma via het interne Docker-netwerk, niet via het internet. Daardoor hoeft er geen enkel pad zonder login open te staan.
 - **Immich staat niet achter Authelia**, omdat de gsm-app van Immich niet met een loginpagina ervoor overweg kan. Immich gebruikt zijn eigen login.
 - **Sessiecookie op het hoofddomein** `lennyslab.be`, zodat de login geldt voor alle subdomeinen.
@@ -82,7 +83,7 @@ Een statische website op `lennyslab.be` en `info.lennyslab.be` met de documentat
 De opdracht vraagt een publieke informatiepagina over de setup. Een statische pagina is hiervoor genoeg: ze heeft geen database nodig en is daardoor veilig en licht. Ik koos Apache (`httpd:2.4-alpine`) omdat het een kleine, bekende image is. Een CMS zoals WordPress zou voor één pagina overbodig zwaar zijn.
 
 ### Technische opmerkingen
-- Eén statische pagina: `stacks/info/site/index.html` met `style.css`. Geen JavaScript, geen externe lettertypes of CDN: de bezoeker wordt niet gevolgd door een derde partij, en de pagina werkt ook als een andere server plat ligt.
+- Statische HTML-pagina's in `stacks/info/site/`: een startpagina (`index.html`) met het overzicht, en een aparte pagina per dienst en per onderdeel van de deployment. Elke pagina heeft links een menu en onderaan links naar de vorige en volgende pagina. Eén gedeeld `style.css`. Geen JavaScript, geen externe lettertypes of CDN: de bezoeker wordt niet gevolgd door een derde partij, en de pagina werkt ook als een andere server plat ligt.
 - De opmaak past zich aan op een gsm, en volgt de donkere of lichte modus van het toestel.
 - De map `stacks/info/site/` wordt **read-only** in de container gemount.
 - De pagina is bereikbaar op zowel het hoofddomein als het subdomein `info.`.
@@ -101,6 +102,7 @@ Ik wil weten wanneer een dienst niet meer werkt, zonder elke dag alles zelf te m
 ### Technische opmerkingen
 - Staat achter Authelia met 2FA (`middlewares=auth@file`), en heeft daarnaast een eigen admin-login.
 - Push-monitor **Backup**: Backrest roept na elke backup `http://uptime-kuma:3001/api/push/...` aan, via het netwerk `proxy`. Komt er 25 uur lang geen heartbeat, of meldt Backrest een fout, dan staat de monitor op rood.
+- **Statuspagina** op `status.lennyslab.be/status/homelab`: een overzicht van alle monitors, zonder de admin-login van Uptime Kuma (wel achter Authelia).
 - SQLite als database, in het volume `uptime-kuma`. Geen aparte databasecontainer nodig.
 - Monitors: HTTP(s) voor elke publieke dienst, met een melding wanneer het certificaat bijna vervalt. Voor Immich en de muziek-app gebruik ik hun health-adressen (`/api/server/ping` en `/healthz`), die tonen of de app zelf werkt en niet alleen Traefik.
 - Geen `ports:`: enkel bereikbaar via Traefik.
@@ -315,6 +317,28 @@ Met `.gitattributes` worden alle tekstbestanden met Linux-regeleindes (LF) opges
 
 ### Bereikbaarheid op het schoolnetwerk
 Het schoolnetwerk blokkeert `lennyslab.be` via een webfilter (FortiGuard), omdat het een nieuw geregistreerd domein is. Via een ander netwerk of 4G/5G werkt alles. Een herclassificatie is aangevraagd.
+
+## Secrets en omgevingsvariabelen
+
+Geen enkel secret staat in Git. Hieronder staat welke secrets er zijn, waar ze op de server staan en hoe ze gemaakt worden.
+
+### Gewone omgevingsvariabelen
+Elke stack heeft een `.env.example`. Op de server kopieer je die naar `.env` en vul je hem aan. De enige gewone variabele is `DOMAIN=lennyslab.be`; die staat in elke stack.
+
+### Secrets
+| Secret | Waar op de server | Hoe gemaakt |
+|---|---|---|
+| JWT-secret, session-secret en encryptiesleutel van Authelia | `stacks/authelia/secrets/` (`chmod 600`), als Compose secrets gemount | `openssl rand -hex 64` |
+| Gebruikers van Authelia (wachtwoorden als argon2id-hash) | `stacks/authelia/users_database.yml` | voorbeeld in `users_database.example.yml`, hash met `authelia crypto hash generate argon2` |
+| Databasewachtwoord van Immich (`DB_PASSWORD`) | `stacks/immich/.env` (`chmod 600`) | `openssl rand -hex 24` |
+| Spotify Client ID en Client Secret | `stacks/music/.env` (`chmod 600`) | eigen app op developer.spotify.com |
+| Spotify-token (koppeling met mijn account) | volume `music-data` | wordt gemaakt bij het koppelen via `/login` |
+| Wachtwoord van de restic-repository | in de instellingen van Backrest (volume `backrest-config`) en in mijn wachtwoordbeheerder | gegenereerd in Backrest |
+| Push-token van Uptime Kuma | in de hooks van Backrest | gegenereerd door Uptime Kuma |
+| Logins van Immich, Uptime Kuma, Syncthing en Backrest | in de volumes van elke dienst | ingesteld bij de eerste start via de webinterface |
+| `SSH_KEY`, `SSH_HOST`, `SSH_KNOWN_HOSTS` | GitHub → Settings → Secrets and variables → Actions | zie CI/CD |
+
+Alle `.env`-bestanden, `secrets/`, `users_database.yml` en `spotify-token.json` staan in `.gitignore`. Ze gaan wel mee in de nachtelijke backup (`/opt/homelab` zit in het plan van Backrest).
 
 ## CI/CD met GitHub Actions
 

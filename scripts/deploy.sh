@@ -1,3 +1,6 @@
+#!/usr/bin/env bash
+# Wordt uitgevoerd door GitHub Actions (via SSH) na elke push naar main.
+# Stopt meteen bij een fout, zodat de workflow in GitHub rood wordt.
 set -euo pipefail
 
 cd /opt/homelab

@@ -30,6 +30,7 @@
         <li><a href="hosting.html">Hosting en bereikbaarheid</a></li>
         <li><a href="server-opzetten.html">Server opzetten</a></li>
         <li><a href="diensten-starten.html">Diensten starten</a></li>
+        <li><a href="secrets-en-omgevingsvariabelen.html">Secrets en omgevingsvariabelen</a></li>
         <li><a href="ci-cd.html">CI/CD met GitHub Actions</a></li>
         <li><a href="backups.html">Backups</a></li>
       </ul>
@@ -45,6 +46,7 @@
       <ul>
       <li>Staat achter Authelia met 2FA (<code>middlewares=auth@file</code>), en heeft daarnaast een eigen admin-login.</li>
       <li>Push-monitor <strong>Backup</strong>: Backrest roept na elke backup <code>http://uptime-kuma:3001/api/push/...</code> aan, via het netwerk <code>proxy</code>. Komt er 25 uur lang geen heartbeat, of meldt Backrest een fout, dan staat de monitor op rood.</li>
+      <li><strong>Statuspagina</strong> op <code>status.lennyslab.be/status/homelab</code>: een overzicht van alle monitors, zonder de admin-login van Uptime Kuma (wel achter Authelia).</li>
       <li>SQLite als database, in het volume <code>uptime-kuma</code>. Geen aparte databasecontainer nodig.</li>
       <li>Monitors: HTTP(s) voor elke publieke dienst, met een melding wanneer het certificaat bijna vervalt. Voor Immich en de muziek-app gebruik ik hun health-adressen (<code>/api/server/ping</code> en <code>/healthz</code>), die tonen of de app zelf werkt en niet alleen Traefik.</li>
       <li>Geen <code>ports:</code>: enkel bereikbaar via Traefik.</li>

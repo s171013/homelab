@@ -30,6 +30,7 @@
         <li><a href="hosting.html">Hosting en bereikbaarheid</a></li>
         <li><a href="server-opzetten.html">Server opzetten</a></li>
         <li><a href="diensten-starten.html">Diensten starten</a></li>
+        <li><a href="secrets-en-omgevingsvariabelen.html">Secrets en omgevingsvariabelen</a></li>
         <li><a href="ci-cd.html">CI/CD met GitHub Actions</a></li>
         <li><a href="backups.html">Backups</a></li>
       </ul>
@@ -46,6 +47,7 @@
       <ul>
       <li><strong><code>default_policy: deny</code></strong>: alles wat niet expliciet in de regels staat, wordt geweigerd. Zo blijft niets per ongeluk open staan.</li>
       <li><strong><code>two_factor</code></strong> voor <code>traefik.</code>, <code>status.</code>, <code>sync.</code> en <code>backup.</code>, en voor de paden <code>/login</code> en <code>/callback</code> van <code>music.</code> (het koppelen van een Spotify-account).</li>
+      <li><strong>Gastaccount <code>lector</code></strong> in de groep <code>lectoren</code>, voor de beoordeling van dit project. Een aparte regel geeft die groep toegang tot <code>traefik.</code>, <code>status.</code>, <code>sync.</code> en <code>backup.</code> met alleen een wachtwoord (<code>one_factor</code>), omdat de lectoren mijn authenticator-app niet hebben. Mijn eigen account houdt 2FA. Authelia neemt de eerste regel die past, daarom staat de regel voor <code>lectoren</code> bovenaan. Het koppelen van Spotify (<code>music./login</code>) blijft voor iedereen 2FA. Na de beoordeling wordt het account verwijderd.</li>
       <li><strong>Geen uitzonderingen (bypass)</strong>: Backrest meldt zijn backups aan Uptime Kuma via het interne Docker-netwerk, niet via het internet. Daardoor hoeft er geen enkel pad zonder login open te staan.</li>
       <li><strong>Immich staat niet achter Authelia</strong>, omdat de gsm-app van Immich niet met een loginpagina ervoor overweg kan. Immich gebruikt zijn eigen login.</li>
       <li><strong>Sessiecookie op het hoofddomein</strong> <code>lennyslab.be</code>, zodat de login geldt voor alle subdomeinen.</li>
