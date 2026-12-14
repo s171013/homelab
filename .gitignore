@@ -1,4 +1,3 @@
-# Geheimen: nooit in Git
 .env
 *.env
 !*.env.example

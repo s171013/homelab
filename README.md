@@ -76,13 +76,15 @@ Ik koos Authelia boven Authentik, omdat Authentik een aparte databaseserver en m
 ## Infopagina
 
 ### Algemeen doel
-Een statische website op `lennyslab.be` en `info.lennyslab.be` met deze documentatie. Ze wordt geserveerd door een Apache-webserver (`httpd`) in een container.
+Een statische website op `lennyslab.be` en `info.lennyslab.be` met de documentatie van mijn setup. Ze wordt geserveerd door een Apache-webserver (`httpd`) in een container.
 
 ### Motivatie
 De opdracht vraagt een publieke informatiepagina over de setup. Een statische pagina is hiervoor genoeg: ze heeft geen database nodig en is daardoor veilig en licht. Ik koos Apache (`httpd:2.4-alpine`) omdat het een kleine, bekende image is. Een CMS zoals WordPress zou voor één pagina overbodig zwaar zijn.
 
 ### Technische opmerkingen
-- De HTML staat in `stacks/info/site/` en wordt **read-only** in de container gemount. Een update van de pagina is dus gewoon een commit.
+- Eén statische pagina: `stacks/info/site/index.html` met `style.css`. Geen JavaScript, geen externe lettertypes of CDN: de bezoeker wordt niet gevolgd door een derde partij, en de pagina werkt ook als een andere server plat ligt.
+- De opmaak past zich aan op een gsm, en volgt de donkere of lichte modus van het toestel.
+- De map `stacks/info/site/` wordt **read-only** in de container gemount.
 - De pagina is bereikbaar op zowel het hoofddomein als het subdomein `info.`.
 - Ze staat bewust **niet** achter Authelia, omdat ze publiek moet zijn.
 

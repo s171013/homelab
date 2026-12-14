@@ -1,0 +1,220 @@
+:root {
+  --achtergrond: #f4f6f9;
+  --papier: #ffffff;
+  --tekst: #1d2733;
+  --zacht: #5c6878;
+  --lijn: #dde3ea;
+  --accent: #2455c3;
+  --code: #eef1f5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --achtergrond: #0f141b;
+    --papier: #161d27;
+    --tekst: #e3e8ef;
+    --zacht: #9aa6b5;
+    --lijn: #2a3442;
+    --accent: #7aa2ff;
+    --code: #1f2834;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--achtergrond);
+  color: var(--tekst);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 17px;
+  line-height: 1.65;
+}
+
+/* Bovenste balk */
+.balk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 1.2rem;
+  padding: 1rem 1.5rem;
+  background: var(--papier);
+  border-bottom: 1px solid var(--lijn);
+}
+
+.logo {
+  font-weight: 700;
+  font-size: 1.15rem;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.wie {
+  color: var(--zacht);
+  font-size: 0.95rem;
+}
+
+.repo {
+  margin-left: auto;
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+/* Inhoudstafel links, tekst rechts */
+.pagina {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 2rem;
+  max-width: 1150px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 4rem;
+}
+
+#inhoud {
+  position: sticky;
+  top: 1.5rem;
+  align-self: start;
+  max-height: calc(100vh - 3rem);
+  overflow-y: auto;
+  font-size: 0.93rem;
+}
+
+#inhoud ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+#inhoud li {
+  margin: 0.15rem 0;
+}
+
+#inhoud li.groep {
+  margin-top: 1rem;
+  font-weight: 700;
+}
+
+#inhoud a {
+  color: var(--zacht);
+  text-decoration: none;
+}
+
+#inhoud a:hover,
+#inhoud a:focus-visible {
+  color: var(--accent);
+}
+
+#tekst {
+  min-width: 0;
+  max-width: 78ch;
+  background: var(--papier);
+  border: 1px solid var(--lijn);
+  border-radius: 10px;
+  padding: 2rem 2.5rem;
+}
+
+/* Opmaak van de README */
+#tekst h1,
+#tekst h2,
+#tekst h3 {
+  line-height: 1.25;
+  scroll-margin-top: 1rem;
+}
+
+#tekst h1 {
+  font-size: 2rem;
+  margin: 2.5rem 0 1rem;
+}
+
+#tekst h1:first-child {
+  margin-top: 0;
+}
+
+#tekst h2 {
+  font-size: 1.45rem;
+  margin: 2.2rem 0 0.8rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--lijn);
+}
+
+#tekst h3 {
+  font-size: 1.1rem;
+  margin: 1.6rem 0 0.5rem;
+}
+
+#tekst a {
+  color: var(--accent);
+}
+
+#tekst hr {
+  border: 0;
+  border-top: 1px solid var(--lijn);
+  margin: 2.5rem 0;
+}
+
+#tekst blockquote {
+  margin: 1rem 0;
+  padding: 0.2rem 1rem;
+  border-left: 3px solid var(--accent);
+  color: var(--zacht);
+}
+
+#tekst code {
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 0.88em;
+  background: var(--code);
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+}
+
+#tekst pre {
+  background: var(--code);
+  padding: 1rem;
+  border-radius: 8px;
+  overflow-x: auto;
+  line-height: 1.4;
+}
+
+#tekst pre code {
+  background: none;
+  padding: 0;
+}
+
+#tekst table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.95rem;
+}
+
+#tekst th,
+#tekst td {
+  border: 1px solid var(--lijn);
+  padding: 0.45rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+#tekst th {
+  background: var(--code);
+}
+
+/* Gsm: inhoudstafel verbergen, tekst over de volle breedte */
+@media (max-width: 800px) {
+  .pagina {
+    grid-template-columns: 1fr;
+    padding: 1rem 0.75rem 3rem;
+  }
+
+  #inhoud {
+    display: none;
+  }
+
+  #tekst {
+    padding: 1.25rem;
+  }
+}
