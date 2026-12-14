@@ -5,18 +5,20 @@ Lennert Hoydonckx
 
 Alle configuratie staat in deze repository. Wachtwoorden en sleutels staan er bewust niet in.
 
+> **Voor de lectoren:** de inloggegevens staan in de `README.md` van de ingediende zip op DigitAP, helemaal onderaan in de sectie *Toegang voor de lectoren*. Op GitHub en op deze website staan ze bewust niet.
+
 ## Overzicht
 
 | Adres | Dienst | Login |
 |---|---|---|
-| lennyslab.be / info.lennyslab.be | Infopagina over de setup | publiek |
-| music.lennyslab.be | Eigen app: live muziek-dashboard (Spotify) | publiek, koppelen via Authelia + 2FA |
-| fotos.lennyslab.be | Immich: foto's van mijn gsm | eigen login van Immich |
-| sync.lennyslab.be | Syncthing: bestanden tussen pc en laptop | Authelia + 2FA |
-| status.lennyslab.be | Uptime Kuma: zijn alle diensten online? | Authelia + 2FA |
-| backup.lennyslab.be | Backrest: backups van de server | Authelia + 2FA + eigen login |
-| traefik.lennyslab.be | Dashboard van Traefik | Authelia + 2FA |
-| auth.lennyslab.be | Authelia: het loginportaal | – |
+| [lennyslab.be](https://lennyslab.be) / [info.lennyslab.be](https://info.lennyslab.be) | Infopagina over de setup | publiek |
+| [music.lennyslab.be](https://music.lennyslab.be) | Eigen app: live muziek-dashboard (Spotify) | publiek, koppelen via Authelia + 2FA |
+| [fotos.lennyslab.be](https://fotos.lennyslab.be) | Immich: foto's van mijn gsm | eigen login van Immich |
+| [sync.lennyslab.be](https://sync.lennyslab.be) | Syncthing: bestanden tussen pc en laptop | Authelia + 2FA |
+| [status.lennyslab.be](https://status.lennyslab.be) | Uptime Kuma: zijn alle diensten online? | Authelia + 2FA |
+| [backup.lennyslab.be](https://backup.lennyslab.be) | Backrest: backups van de server | Authelia + 2FA + eigen login |
+| [traefik.lennyslab.be](https://traefik.lennyslab.be) | Dashboard van Traefik | Authelia + 2FA |
+| [auth.lennyslab.be](https://auth.lennyslab.be) | Authelia: het loginportaal | – |
 
 ---
 
