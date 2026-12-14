@@ -1,7 +1,6 @@
 services:
   music:
-    build: ../../apps/music
-    image: homelab-music:local
+    image: ghcr.io/s171013/homelab-music:latest
     restart: unless-stopped
     env_file: .env
     environment:
