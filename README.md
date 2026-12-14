@@ -14,6 +14,7 @@ Alle configuratie staat in deze repository. Wachtwoorden en sleutels staan er be
 | fotos.lennyslab.be | Immich: foto's van mijn gsm | eigen login van Immich |
 | sync.lennyslab.be | Syncthing: bestanden tussen pc en laptop | Authelia + 2FA |
 | status.lennyslab.be | Uptime Kuma: zijn alle diensten online? | Authelia + 2FA |
+| backup.lennyslab.be | Backrest: backups van de server | Authelia + 2FA + eigen login |
 | traefik.lennyslab.be | Dashboard van Traefik | Authelia + 2FA |
 | auth.lennyslab.be | Authelia: het loginportaal | – |
 
@@ -63,8 +64,8 @@ Ik koos Authelia boven Authentik, omdat Authentik een aparte databaseserver en m
 
 ### Technische opmerkingen
 - **`default_policy: deny`**: alles wat niet expliciet in de regels staat, wordt geweigerd. Zo blijft niets per ongeluk open staan.
-- **`two_factor`** voor `traefik.`, `status.` en `sync.`, en voor de paden `/login` en `/callback` van `music.` (het koppelen van een Spotify-account).
-- **Bypass voor `status.lennyslab.be/api/push/`**: het backupscript meldt aan Uptime Kuma dat de backup gelukt is. Dat script kan niet inloggen, dus alleen dat ene pad is zonder login bereikbaar.
+- **`two_factor`** voor `traefik.`, `status.`, `sync.` en `backup.`, en voor de paden `/login` en `/callback` van `music.` (het koppelen van een Spotify-account).
+- **Geen uitzonderingen (bypass)**: Backrest meldt zijn backups aan Uptime Kuma via het interne Docker-netwerk, niet via het internet. Daardoor hoeft er geen enkel pad zonder login open te staan.
 - **Immich staat niet achter Authelia**, omdat de gsm-app van Immich niet met een loginpagina ervoor overweg kan. Immich gebruikt zijn eigen login.
 - **Sessiecookie op het hoofddomein** `lennyslab.be`, zodat de login geldt voor alle subdomeinen.
 - **Regulation**: na 3 foute pogingen binnen 2 minuten is de gebruiker 10 minuten geblokkeerd, als bescherming tegen het raden van wachtwoorden.
@@ -96,14 +97,14 @@ De opdracht vraagt een publieke informatiepagina over de setup. Een statische pa
 ## Uptime Kuma
 
 ### Algemeen doel
-Uptime Kuma controleert elke minuut of al mijn andere diensten bereikbaar zijn, en toont dat in een dashboard op `status.lennyslab.be`. Valt een dienst uit of vervalt een certificaat bijna, dan krijg ik een melding. Het bewaakt ook mijn backups: na elke backup stuurt het backupscript een heartbeat. Komt die niet, dan weet ik dat de backup mislukt is.
+Uptime Kuma controleert elke minuut of al mijn andere diensten bereikbaar zijn, en toont dat in een dashboard op `status.lennyslab.be`. Valt een dienst uit of vervalt een certificaat bijna, dan krijg ik een melding. Het bewaakt ook mijn backups: na elke backup stuurt Backrest een heartbeat. Komt die niet, dan weet ik dat de backup mislukt is.
 
 ### Motivatie
 Ik wil weten wanneer een dienst niet meer werkt, zonder elke dag alles zelf te moeten openen. Uptime Kuma is eenvoudig in te stellen, licht, en draait in één container. 
 
 ### Technische opmerkingen
 - Staat achter Authelia met 2FA (`middlewares=auth@file`), en heeft daarnaast een eigen admin-login
-- Uitzondering in Authelia: het pad `/api/push/` is zonder login bereikbaar, zodat het backupscript zijn heartbeat kan sturen.
+- Push-monitor **Backup**: Backrest roept na elke backup `http://uptime-kuma:3001/api/push/...` aan, via het netwerk `proxy`. Komt er 25 uur lang geen heartbeat, of meldt Backrest een fout, dan staat de monitor op rood.
 - SQLite als database, in het volume `uptime-kuma`. Geen aparte databasecontainer nodig.
 - Monitors: HTTP(s) voor elke publieke dienst, met een melding wanneer het certificaat bijna vervalt. Voor Immich en de muziek-app gebruik ik hun health-adressen (`/api/server/ping` en `/healthz`), die tonen of de app zelf werkt en niet alleen Traefik.
 - Geen `ports:`: enkel bereikbaar via Traefik.
@@ -148,7 +149,7 @@ Een paar weken geleden waren een aantal van mijn foto's corrupt, en die beschadi
 - De images van de database en Valkey zijn vastgezet op een digest (`@sha256:...`), zoals Immich aanraadt. Een update van de database gebeurt zo nooit per ongeluk.
 - De container voor machine learning (gezichtsherkenning, slim zoeken) is bewust weggelaten (`IMMICH_MACHINE_LEARNING_ENABLED=false`): die vraagt enkele GB RAM, en is voor mijn gebruik niet nodig.
 - `readTimeout: 600s` in Traefik, zodat grote video-uploads niet afgebroken worden.
-- Volumes: `immich-library` (de foto's) en `immich-db` (de database). Beide gaan mee in de backup. De ingebouwde database-backup van Immich staat ook aan.
+- Volumes: `immich-library` (de foto's) en `immich-db` (de database). De ingebouwde database-backup van Immich staat aan: Immich maakt elke nacht zelf een dump van de database in `immich-library`. Die dump gaat mee in de backup. Het volume `immich-db` zelf sla ik over, omdat een kopie van de bestanden van een draaiende database niet betrouwbaar is.
 - De gsm-app op mijn OnePlus (Android) uploadde eerst niets: Android remde de app op de achtergrond af. Na het uitzetten van de batterijoptimalisatie voor Immich en het toestaan van toegang tot alle foto's werkt de automatische backup.
 - Monitor in Uptime Kuma op `/api/server/ping`, het adres dat Immich voorziet om te controleren of de server werkt.
 
@@ -160,9 +161,8 @@ Een paar weken geleden waren een aantal van mijn foto's corrupt, en die beschadi
 Een zelfgemaakte webapp op `music.lennyslab.be` die live toont wat ik op Spotify beluister: het nummer dat nu speelt (met een voortgangsbalk, het toestel en wat er hierna komt), mijn cijfers (minuten muziek, aantal artiesten), mijn toplijsten van de laatste 4 weken, 6 maanden en aller tijden, mijn recent beluisterde nummers, op welk uur ik het meest luister, nummers die ik al even niet meer hoorde en nieuwe artiesten. De pagina werkt zichzelf bij.
 
 ### Motivatie
-> ✏️ *Pas dit aan in je eigen woorden.*
 
-Ik luister veel muziek, en Spotify toont mijn statistieken maar één keer per jaar (Wrapped). Met deze app zie ik ze altijd, en live. Ik koos voor Python met Flask, omdat dat eenvoudig en leesbaar is: de hele backend zit in één bestand dat ik volledig begrijp.
+Ik luister veel muziek, en Spotify toont mijn statistieken maar één keer per jaar (Wrapped). Met deze app zie ik ze altijd, en live. Ook kan ik dan altijd kijken naar songs die ik wou opslagen maar me voorbij zijn gegaan zonder altijd te moeten terug spoelen. Ik koos voor Python met Flask, omdat dat eenvoudig en leesbaar is: de hele backend zit in één bestand dat ik volledig begrijp.
 
 ### Technische opmerkingen
 - **Backend:** Python 3.13 met Flask (webserver) en requests (Spotify Web API), in `apps/music/app.py`. De backend geeft alleen JSON terug op `/api/now` (wat speelt er nu) en `/api/stats` (toplijsten en statistieken).
@@ -171,9 +171,32 @@ Ik luister veel muziek, en Spotify toont mijn statistieken maar één keer per j
 - Het **token** wordt bewaard in het volume `music-data` (`/data`), en automatisch vernieuwd als het verloopt. De koppeling overleeft dus een herstart, en gaat mee in de backup.
 - **Caching:** antwoorden van Spotify worden kort hergebruikt (2 seconden voor het huidige nummer, 25 seconden voor de geschiedenis, 10 minuten voor de toplijsten). Zo blijft de app binnen de limieten van de API, ook als meerdere mensen kijken.
 - **Twee routers in Traefik** op hetzelfde adres: het dashboard is openbaar, maar `/login` en `/callback` hebben een hogere prioriteit (`priority=100`) en lopen via Authelia met 2FA. Alleen ik kan dus een account koppelen.
-- **Eigen `Dockerfile`** op basis van `python:3.13-slim`: de app draait met gunicorn (één proces met 4 threads, zodat de cache en de login-sessie in hetzelfde geheugen zitten), als niet-root-gebruiker, met een healthcheck op `/healthz`. Die gebruikt ook Uptime Kuma.
-- **Tests** met pytest voor de rekenfuncties en de routes (`apps/music/tests/`).
+- **Eigen `Dockerfile`** op basis van `python:3.13-slim`. De image wordt niet op de server gebouwd, maar door GitHub Actions, en staat op `ghcr.io/s171013/homelab-music` (zie CI/CD). De image draait de app met gunicorn (één proces met 4 threads, zodat de cache en de login-sessie in hetzelfde geheugen zitten), als niet-root-gebruiker, met een healthcheck op `/healthz`. Die gebruikt ook Uptime Kuma.
+- **Tests** met pytest voor de rekenfuncties en de routes (`apps/music/tests/`). Ze draaien automatisch bij elke push en elke pull request.
 - De app heeft **geen eigen database**: Spotify geeft alleen de laatste 50 nummers terug, en alles wordt live opgehaald. De applicatie met een database in deze opdracht is Immich.
+
+---
+
+## Backrest (backups)
+
+### Algemeen doel
+Backrest is een webinterface voor **restic**, een bekend backupprogramma. Op `backup.lennyslab.be` stel ik in wat er gebackupt wordt, wanneer, en hoelang de backups bewaard blijven. Elke nacht maakt Backrest een versleutelde backup van alle Docker-volumes en van de bestanden die niet in Git staan (`.env`, `secrets/`, `users_database.yml`). Via dezelfde webinterface kan ik bestanden bekijken en terugzetten.
+
+### Motivatie
+
+Ik wilde een backup die ik kan opvolgen zonder in te loggen op de server. Een zelfgeschreven script met `tar` en `cron` werkt ook, maar dan moet ik zelf zorgen voor versleuteling, het opruimen van oude backups en het terugzetten. Restic doet dat allemaal: het versleutelt alles, slaat bestanden die niet veranderd zijn maar één keer op (deduplicatie), en heeft een `check` om te controleren of de backup nog in orde is. Backrest voegt daar een webinterface, een planning en meldingen aan toe. Duplicati is een alternatief, maar dat gebruikt een lokale database die kan beschadigd raken, en is trager bij het terugzetten.
+
+### Technische opmerkingen
+- **Wat gaat mee:** `/var/lib/docker/volumes` (alle volumes, gemount op `/source/volumes`) en `/opt/homelab` (op `/source/homelab`). Beide zijn **read-only** gemount: Backrest kan mijn data lezen, maar niet aanpassen.
+- **Wat niet meegaat:** het volume van de Immich-database (de dump van Immich gaat wel mee), en de cache- en tmp-volumes van Backrest zelf.
+- **Waar:** de restic-repository staat in `/srv/backups/restic`, versleuteld met een wachtwoord dat alleen in mijn wachtwoordbeheerder staat. Zonder dat wachtwoord is de backup onbruikbaar, ook voor mij.
+- **Wanneer:** elke nacht om 03:00. **Bewaren:** de laatste 7 dagen en 4 weken. Oude backups worden wekelijks opgeruimd (*prune*), en restic controleert de repository wekelijks (*check*).
+- **Melding:** na een geslaagde backup stuurt Backrest een heartbeat naar Uptime Kuma, bij een fout een melding `down`. Dat gebeurt via het interne netwerk (`http://uptime-kuma:3001`), dus zonder uitzondering in Authelia.
+- **Offsite kopie:** `/srv/backups` wordt read-only gedeeld met Syncthing (*Send Only*), en mijn pc ontvangt het als *Receive Only*. Zo staat er ook een kopie buiten de VPS. Omdat de repository versleuteld is, kan die kopie veilig op een ander toestel staan.
+- Backrest draait als root in de container, omdat de volumes van andere containers alleen voor root leesbaar zijn. Na elke backup zet een hook de eigenaar van `/srv/backups` op uid 1000, zodat Syncthing de bestanden kan lezen.
+- Dubbele login: Authelia met 2FA, en daarna de eigen login van Backrest (defense in depth).
+- Kleine databases (SQLite van Authelia en Uptime Kuma) worden gekopieerd terwijl de dienst draait. Bij zo weinig schrijfwerk is dat risico klein; als een bestand toch beschadigd is, gebruik ik de backup van de dag ervoor.
+- Vaste versie van de image (`ghcr.io/garethgeorge/backrest:v1.12.1`).
 
 ---
 
@@ -198,8 +221,10 @@ Door het wildcard-record (`*`) werkt elk subdomein meteen. Een nieuwe dienst hee
           │   Traefik   │──── forwardAuth ───► Authelia
           └──────┬──────┘
    ──────────────┴───────── netwerk "proxy" ─────────────
-     │         │          │          │          │
-   info    Uptime Kuma  Syncthing  Immich    music-app ──► Spotify API
+     │         │          │          │          │          │
+   info    Uptime Kuma  Syncthing  Immich    music-app   Backrest ──► /srv/backups
+                                     │           │
+                                     │           └──► Spotify API
                                      │
                               ── netwerk "internal" ──  (geen internet, niet bereikbaar van buiten)
                                  │              │
@@ -221,8 +246,13 @@ Door het wildcard-record (`*`) werkt elk subdomein meteen. Een nieuwe dienst hee
 Elke dienst staat in een eigen map onder `stacks/`, met een eigen `docker-compose.yml`. Waar nodig staat er ook een `.env.example`, met de instellingen die op de server ingevuld moeten worden.
 
 ```
+.github/
+└── workflows/
+    └── ci-cd.yml testen, image bouwen en deployen
 apps/
 └── music/        broncode van mijn eigen app (Flask)
+scripts/
+└── deploy.sh     wordt door GitHub Actions op de server uitgevoerd
 stacks/
 ├── traefik/      reverse proxy en HTTPS
 ├── authelia/     login met 2FA
@@ -230,7 +260,8 @@ stacks/
 ├── uptime-kuma/  monitoring
 ├── syncthing/    bestanden tussen pc en laptop
 ├── immich/       foto's, met PostgreSQL en Redis
-└── music/        mijn eigen app
+├── music/        mijn eigen app
+└── backrest/     backups met restic
 ```
 
 Eerste keer, per dienst:
@@ -256,7 +287,7 @@ docker compose up -d
 cd /opt/homelab/stacks/music
 cp .env.example .env        # Client ID en Client Secret van developer.spotify.com invullen
 chmod 600 .env
-docker compose up -d --build
+docker compose up -d        # de image komt van ghcr.io
 ```
 Daarna één keer koppelen via `https://music.lennyslab.be/login`. In het Spotify-dashboard moet `https://music.lennyslab.be/callback` als Redirect URI staan.
 
@@ -292,7 +323,65 @@ Met `.gitattributes` worden alle tekstbestanden met Linux-regeleindes (LF) opges
 Het schoolnetwerk blokkeert `lennyslab.be` via een webfilter (FortiGuard), omdat het een nieuw geregistreerd domein is. Via een ander netwerk of 4G/5G werkt alles. Een herclassificatie is aangevraagd.
 
 ## CI/CD met GitHub Actions
-*(volgt)*
+
+Bij elke push naar `main` wordt alles automatisch getest, gebouwd en online gezet. Ik hoef zelf niet meer in te loggen op de server.
+
+```
+push naar main
+     │
+     ▼
+ ┌────────┐   ┌──────────────────────┐   ┌──────────────────────────┐
+ │  test  │──►│ build                │──►│ deploy                   │
+ │ pytest │   │ image → ghcr.io      │   │ SSH → scripts/deploy.sh  │
+ └────────┘   └──────────────────────┘   └──────────────────────────┘
+```
+
+De workflow staat in `.github/workflows/ci-cd.yml` en heeft drie jobs. Elke job start pas als de vorige gelukt is:
+
+1. **test**: installeert Python 3.13 en de packages, en voert de pytest-tests van de music-app uit. Faalt een test, dan stopt alles en komt er niets online.
+2. **build**: bouwt de Docker-image van de music-app en pusht die naar de GitHub Container Registry (`ghcr.io/s171013/homelab-music`), met twee tags: `latest` en de commit-hash (`github.sha`). Via die hash weet ik altijd welke commit er in een image zit. De build-cache van GitHub (`type=gha`) zorgt ervoor dat ongewijzigde lagen niet opnieuw gebouwd worden.
+3. **deploy**: logt via SSH in op de server, waar `scripts/deploy.sh` draait. Dat script doet `git pull`, downloadt de nieuwe image en voert `docker compose up -d` uit voor elke stack. Docker herstart alleen de containers waarvan de instellingen of de image veranderd zijn.
+
+Bij een **pull request** draait alleen de job `test`, zodat ik vóór het mergen weet of de code werkt.
+
+### Beveiliging
+- **Aparte SSH-sleutel** voor GitHub, zonder wachtwoord, alleen voor dit doel. In `~/.ssh/authorized_keys` op de server staat ze met `command="/opt/homelab/scripts/deploy.sh",restrict`. Wie deze sleutel steelt, kan dus alleen het deployscript starten, en krijgt geen shell, geen port forwarding en geen terminal.
+- De sleutel, het IP-adres en de fingerprint van de server staan als **GitHub Secrets** (`SSH_KEY`, `SSH_HOST`, `SSH_KNOWN_HOSTS`), niet in de code. Met `known_hosts` controleert GitHub dat het echt met mijn server verbindt.
+- De workflow krijgt alleen de rechten die hij nodig heeft (`contents: read`, `packages: write`).
+- Het image-pakket op ghcr.io is publiek, zodat de server het kan downloaden zonder in te loggen. De image bevat geen geheimen: die staan in `.env` op de server.
+- `git pull --ff-only`: als er op de server iets lokaal aangepast werd, stopt het script in plaats van iets te overschrijven.
 
 ## Backups
-*(volgt)*
+
+### Strategie
+| | |
+|---|---|
+| **Wat** | alle Docker-volumes (behalve de Immich-database, waarvan Immich zelf een dump maakt) en `/opt/homelab` met `.env`, `secrets/` en `users_database.yml` |
+| **Hoe** | Backrest met restic: versleuteld, gededupliceerd |
+| **Waar** | `/srv/backups/restic` op de VPS, plus een kopie op mijn pc via Syncthing |
+| **Wanneer** | elke nacht om 03:00 |
+| **Bewaren** | 7 dagelijkse en 4 wekelijkse backups |
+| **Controle** | heartbeat naar Uptime Kuma na elke backup, wekelijks `restic check` |
+
+Wat **niet** in de backup moet: alles wat in Git staat (dat staat al op GitHub), en de images (die kan Docker opnieuw downloaden).
+
+### Eerste keer instellen
+```bash
+sudo mkdir -p /srv/backups/restic /srv/backups/.stfolder
+cd /opt/homelab/stacks/backrest
+cp .env.example .env
+docker compose up -d
+```
+Daarna in `https://backup.lennyslab.be`:
+1. Instance ID `homelab`, gebruiker en wachtwoord aanmaken.
+2. Repository toevoegen: URI `/repos/restic`, een sterk wachtwoord (bewaard in mijn wachtwoordbeheerder). Prune en check: wekelijks.
+3. Plan toevoegen: paden `/source/volumes` en `/source/homelab`, de uitzonderingen hierboven, schema `0 3 * * *`, bewaren 7 dagen en 4 weken.
+4. Twee hooks op het plan: bij succes de eigenaar aanpassen en `status=up` naar Uptime Kuma sturen, bij een fout `status=down`.
+
+### Terugzetten
+In Backrest: plan openen → snapshot kiezen → map of bestand selecteren → **Restore to path**, bijvoorbeeld `/tmp/restore`. Daarna de bestanden met `docker cp` naar de juiste plaats kopiëren, of een volume vervangen terwijl de dienst gestopt is.
+
+Volledige ramp (VPS weg): nieuwe server opzetten zoals hierboven, de repository clonen, Backrest starten, de restic-repository van mijn pc terug naar `/srv/backups/restic` kopiëren, en die repository met hetzelfde wachtwoord toevoegen in Backrest. Daarna alles terugzetten en de diensten starten.
+
+### Getest
+Op 14/12/2026 heb ik de map van het volume `music_music-data` uit de nachtelijke snapshot teruggezet naar `/tmp/restore-test`. Het bestand `spotify-token.json` was aanwezig, en `cmp` toonde dat het identiek was aan het origineel. Daarna heb ik de testmap verwijderd.
