@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Syncthing – lennyslab.be</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="balk">
+    <a class="logo" href="index.html">lennyslab.be</a>
+    <span class="wie">Homelab van Lennert Hoydonckx, DevOps aan AP Hogeschool</span>
+    <a class="repo" href="https://github.com/s171013/homelab">Broncode op GitHub</a>
+  </header>
+
+  <div class="pagina">
+    <nav id="inhoud" aria-label="Pagina's">
+      <ul>
+        <li><a href="index.html">Home</a></li>
+        <li class="groep">Diensten</li>
+        <li><a href="traefik.html">Traefik (reverse proxy)</a></li>
+        <li><a href="authelia.html">Authelia (authenticatie)</a></li>
+        <li><a href="infopagina.html">Infopagina</a></li>
+        <li><a href="uptime-kuma.html">Uptime Kuma</a></li>
+        <li class="actief"><a href="syncthing.html" aria-current="page">Syncthing</a></li>
+        <li><a href="immich.html">Immich</a></li>
+        <li><a href="music.html">Music-dashboard (eigen app)</a></li>
+        <li><a href="backrest.html">Backrest (backups)</a></li>
+        <li class="groep">Deployment</li>
+        <li><a href="hosting.html">Hosting en bereikbaarheid</a></li>
+        <li><a href="server-opzetten.html">Server opzetten</a></li>
+        <li><a href="diensten-starten.html">Diensten starten</a></li>
+        <li><a href="ci-cd.html">CI/CD met GitHub Actions</a></li>
+        <li><a href="backups.html">Backups</a></li>
+      </ul>
+    </nav>
+
+    <main id="tekst">
+      <h1>Syncthing</h1>
+      <h3>Algemeen doel</h3>
+      <p>Syncthing synchroniseert mappen tussen mijn toestellen, zonder cloudopslag van een derde partij. Mijn server werkt als toestel dat altijd online is: mijn pc en laptop synchroniseren elk met de server, zodat bestanden ook doorkomen als een van beide uit staat. Pc en laptop hoeven dus nooit tegelijk aan te staan, en ook niet op hetzelfde netwerk te zitten.</p>
+      <h3>Motivatie</h3>
+      <p>Ik zocht al lang een tool om bestanden tussen mijn pc en laptop te syncen. Nu ik met dit project bezig was, leek me dit een goede kans om het te doen. Syncthing is daarvoor volgens mij het beste: het doet maar één ding, maar doet het wel goed. OneDrive en Google Drive bewaren mijn bestanden bij een extern bedrijf, en Nextcloud is veel zwaarder (een volledige webapplicatie met een eigen database).</p>
+      <h3>Technische opmerkingen</h3>
+      <ul>
+      <li>De webinterface staat achter Authelia met 2FA, en heeft daarnaast een eigen GUI-login (defense in depth).</li>
+      <li>Poort 22000 (het synchronisatieprotocol) is niet gepubliceerd op de server. De server legt zelf de verbinding met mijn toestellen. Mijn pc is via UPnP op de thuisrouter rechtstreeks bereikbaar (QUIC), en anders valt Syncthing terug op zijn relays, die alleen versleuteld verkeer doorgeven. Zo heeft de server naast Traefik geen extra open poort.</li>
+      <li><code>hostname: homelab</code> geeft de server een herkenbare naam voor de andere toestellen.</li>
+      <li>Instellingen en gesynchroniseerde bestanden staan in het volume <code>syncthing-data</code>, gemount op <code>/var/syncthing</code>. Gedeelde mappen op de server krijgen daarom een pad onder <code>/var/syncthing</code>, zodat ze bewaard blijven en mee in de backup gaan.</li>
+      <li>De container heeft een healthcheck. Traefik stuurt pas verkeer naar Syncthing zodra die <em>healthy</em> is. Vlak na een herstart geeft het adres daarom even een 404.</li>
+      </ul>
+      <p><strong>Een les die ik geleerd heb:</strong>
+      - Elke gedeelde map gebruikt het type <em>Send &amp; Receive</em> op alle toestellen, zonder encryptiewachtwoord. Een <em>Receive Encrypted</em>-map is bedoeld voor een toestel dat je niet vertrouwt, en slaat de bestanden versleuteld op.
+      - Gedeelde map <code>sync</code>: van de pc gedeeld met de server, en door de server met de laptop.</p>
+      <nav class="verder" aria-label="Vorige en volgende">
+        <a class="vorige" href="uptime-kuma.html">← Uptime Kuma</a>
+        <a class="volgende" href="immich.html">Immich →</a>
+      </nav>
+    </main>
+  </div>
+</body>
+</html>

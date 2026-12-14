@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Immich – lennyslab.be</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="balk">
+    <a class="logo" href="index.html">lennyslab.be</a>
+    <span class="wie">Homelab van Lennert Hoydonckx, DevOps aan AP Hogeschool</span>
+    <a class="repo" href="https://github.com/s171013/homelab">Broncode op GitHub</a>
+  </header>
+
+  <div class="pagina">
+    <nav id="inhoud" aria-label="Pagina's">
+      <ul>
+        <li><a href="index.html">Home</a></li>
+        <li class="groep">Diensten</li>
+        <li><a href="traefik.html">Traefik (reverse proxy)</a></li>
+        <li><a href="authelia.html">Authelia (authenticatie)</a></li>
+        <li><a href="infopagina.html">Infopagina</a></li>
+        <li><a href="uptime-kuma.html">Uptime Kuma</a></li>
+        <li><a href="syncthing.html">Syncthing</a></li>
+        <li class="actief"><a href="immich.html" aria-current="page">Immich</a></li>
+        <li><a href="music.html">Music-dashboard (eigen app)</a></li>
+        <li><a href="backrest.html">Backrest (backups)</a></li>
+        <li class="groep">Deployment</li>
+        <li><a href="hosting.html">Hosting en bereikbaarheid</a></li>
+        <li><a href="server-opzetten.html">Server opzetten</a></li>
+        <li><a href="diensten-starten.html">Diensten starten</a></li>
+        <li><a href="ci-cd.html">CI/CD met GitHub Actions</a></li>
+        <li><a href="backups.html">Backups</a></li>
+      </ul>
+    </nav>
+
+    <main id="tekst">
+      <h1>Immich</h1>
+      <h3>Algemeen doel</h3>
+      <p>Immich is een self-hosted alternatief voor bijvoorbeeld Google Foto's. De app op mijn gsm maakt automatisch een backup van mijn foto's en video's naar mijn server. Via <code>fotos.lennyslab.be</code> kan ik ze bekijken, in albums ordenen en delen. Immich gebruikt een PostgreSQL-database voor de gegevens over de foto's, en Redis (Valkey) als wachtrij voor achtergrondtaken, zoals het maken van miniaturen.</p>
+      <h3>Motivatie</h3>
+      <p>Een paar weken geleden waren een aantal van mijn foto's corrupt, en die beschadigde versies waren ook overgenomen in Google Foto's. Dat wil ik nu tegengaan door ze zelf te backuppen, wat met de automatische backup van de Immich-app ook nog eens heel makkelijk is.</p>
+      <h3>Technische opmerkingen</h3>
+      <ul>
+      <li>Drie containers: <code>immich-server</code>, <code>database</code> (PostgreSQL met de vectorextensies die Immich nodig heeft) en <code>redis</code> (Valkey).</li>
+      <li>De database en Redis hangen alleen aan het netwerk <code>internal</code> (<code>internal: true</code>): geen internettoegang, en niet bereikbaar voor Traefik of van buitenaf. Alleen <code>immich-server</code> hangt aan zowel <code>proxy</code> als <code>internal</code>. Dit is de applicatie met een niet-publieke database uit de opdracht.</li>
+      <li>Healthchecks op de database (<code>pg_isready</code>) en Redis (<code>valkey-cli ping</code>), met <code>depends_on: condition: service_healthy</code>: de server start pas als beide echt klaar zijn.</li>
+      <li>Immich staat <strong>niet</strong> achter Authelia, omdat de gsm-app geen loginpagina van een andere dienst ondersteunt. Immich heeft een eigen login met een sterk wachtwoord. De eerste gebruiker is admin.</li>
+      <li>Het databasewachtwoord wordt op de server gegenereerd met <code>openssl rand -hex 24</code>, en staat alleen in <code>.env</code> (<code>chmod 600</code>), niet in Git.</li>
+      <li>De images van de database en Valkey zijn vastgezet op een digest (<code>@sha256:...</code>), zoals Immich aanraadt. Een update van de database gebeurt zo nooit per ongeluk.</li>
+      <li>De container voor machine learning (gezichtsherkenning, slim zoeken) is bewust weggelaten (<code>IMMICH_MACHINE_LEARNING_ENABLED=false</code>): die vraagt enkele GB RAM, en is voor mijn gebruik niet nodig.</li>
+      <li><code>readTimeout: 600s</code> in Traefik, zodat grote video-uploads niet afgebroken worden.</li>
+      <li>Volumes: <code>immich-library</code> (de foto's) en <code>immich-db</code> (de database). De ingebouwde database-backup van Immich staat aan: Immich maakt elke nacht zelf een dump van de database in <code>immich-library</code>. Die dump gaat mee in de backup. Het volume <code>immich-db</code> zelf sla ik over, omdat een kopie van de bestanden van een draaiende database niet betrouwbaar is.</li>
+      <li>De gsm-app op mijn OnePlus (Android) uploadde eerst niets: Android remde de app op de achtergrond af. Na het uitzetten van de batterijoptimalisatie voor Immich en het toestaan van toegang tot alle foto's werkt de automatische backup.</li>
+      <li>Monitor in Uptime Kuma op <code>/api/server/ping</code>, het adres dat Immich voorziet om te controleren of de server werkt.</li>
+      </ul>
+      <nav class="verder" aria-label="Vorige en volgende">
+        <a class="vorige" href="syncthing.html">← Syncthing</a>
+        <a class="volgende" href="music.html">Music-dashboard (eigen app) →</a>
+      </nav>
+    </main>
+  </div>
+</body>
+</html>

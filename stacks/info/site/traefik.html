@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Traefik (reverse proxy) – lennyslab.be</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="balk">
+    <a class="logo" href="index.html">lennyslab.be</a>
+    <span class="wie">Homelab van Lennert Hoydonckx, DevOps aan AP Hogeschool</span>
+    <a class="repo" href="https://github.com/s171013/homelab">Broncode op GitHub</a>
+  </header>
+
+  <div class="pagina">
+    <nav id="inhoud" aria-label="Pagina's">
+      <ul>
+        <li><a href="index.html">Home</a></li>
+        <li class="groep">Diensten</li>
+        <li class="actief"><a href="traefik.html" aria-current="page">Traefik (reverse proxy)</a></li>
+        <li><a href="authelia.html">Authelia (authenticatie)</a></li>
+        <li><a href="infopagina.html">Infopagina</a></li>
+        <li><a href="uptime-kuma.html">Uptime Kuma</a></li>
+        <li><a href="syncthing.html">Syncthing</a></li>
+        <li><a href="immich.html">Immich</a></li>
+        <li><a href="music.html">Music-dashboard (eigen app)</a></li>
+        <li><a href="backrest.html">Backrest (backups)</a></li>
+        <li class="groep">Deployment</li>
+        <li><a href="hosting.html">Hosting en bereikbaarheid</a></li>
+        <li><a href="server-opzetten.html">Server opzetten</a></li>
+        <li><a href="diensten-starten.html">Diensten starten</a></li>
+        <li><a href="ci-cd.html">CI/CD met GitHub Actions</a></li>
+        <li><a href="backups.html">Backups</a></li>
+      </ul>
+    </nav>
+
+    <main id="tekst">
+      <h1>Traefik (reverse proxy)</h1>
+      <h3>Algemeen doel</h3>
+      <p>Traefik is een reverse proxy: het is de enige container die bereikbaar is vanaf het internet. Alle verkeer komt binnen op poort 80 (HTTP) of 443 (HTTPS). Traefik kijkt naar het adres dat de bezoeker opvraagt, bijvoorbeeld <code>info.lennyslab.be</code>, en stuurt de aanvraag door naar de juiste container. Daarnaast haalt Traefik automatisch HTTPS-certificaten op bij Let's Encrypt en vernieuwt het die op tijd.</p>
+      <h3>Motivatie</h3>
+      <p>Ik heb voor Traefik gekozen omdat we het in de lessen gebruikt hebben en omdat het goed samenwerkt met Docker. Elke dienst beschrijft zijn eigen route met labels in zijn eigen <code>docker-compose.yml</code>. Voeg ik een dienst toe, dan hoef ik Traefik zelf niet aan te passen. Zo staat alles in Git en kan het geautomatiseerd uitgerold worden.</p>
+      <p>Nginx Proxy Manager is populairder bij beginners, maar wordt ingesteld via een webinterface. Die instellingen zitten dan in een database en niet in mijn repository, wat ingaat tegen het idee van automatisatie. Caddy is ook eenvoudig, maar heeft minder ingebouwde ondersteuning voor Docker-labels en voor forwardAuth met Authelia.</p>
+      <h3>Technische opmerkingen</h3>
+      <ul>
+      <li><strong>Alleen Traefik publiceert poorten (80 en 443).</strong> Docker schrijft zijn eigen firewallregels en omzeilt daardoor <code>ufw</code>. Een container met <code>ports:</code> zou dus rechtstreeks bereikbaar zijn, ook als de firewall dat niet toelaat. Daarom heeft geen enkele andere container een <code>ports:</code>-sectie.</li>
+      <li><strong><code>exposedByDefault: false</code></strong>: een container komt pas online als hij het label <code>traefik.enable=true</code> heeft. Zo kan een database of interne dienst niet per ongeluk publiek worden.</li>
+      <li><strong>Redirect van HTTP naar HTTPS</strong> op het entrypoint <code>web</code>. Poort 80 blijft open omdat Let's Encrypt die nodig heeft voor de HTTP-challenge.</li>
+      <li><strong>Let's Encrypt via de HTTP-challenge.</strong> Eerst getest met de staging-server van Let's Encrypt, omdat de echte server maar een beperkt aantal certificaten per week uitgeeft. Pas toen alles werkte, ben ik overgeschakeld naar de productieserver. De certificaten staan in het volume <code>letsencrypt</code>, zodat ze een herstart overleven.</li>
+      <li><strong>Twee configuratiebestanden</strong>: <code>traefik.yml</code> bevat de instellingen die bij het opstarten gelezen worden (entrypoints, providers, certificaten). <code>dynamic.yml</code> bevat de middlewares, die door alle diensten gedeeld worden.</li>
+      <li><strong>Middleware <code>security-headers</code></strong> op elke route: HSTS voor een jaar, <code>nosniff</code>, <code>SAMEORIGIN</code> tegen clickjacking en een strikte referrer policy.</li>
+      <li><strong>Middleware <code>auth</code></strong>: een forwardAuth naar Authelia. Diensten die een login nodig hebben, krijgen het label <code>middlewares=auth@file</code>.</li>
+      <li><strong><code>readTimeout: 600s</code></strong> zodat grote uploads naar Immich niet afgebroken worden.</li>
+      <li><strong>De Docker-socket is read-only gemount.</strong> Traefik moet kunnen zien welke containers er draaien, maar mag niets aanpassen.</li>
+      <li><strong>Netwerk <code>proxy</code></strong>: een extern Docker-netwerk dat alle webdiensten delen met Traefik. Databases hangen niet aan dit netwerk.</li>
+      <li><strong>Het dashboard</strong> staat op <code>traefik.lennyslab.be</code>, achter Authelia met 2FA.</li>
+      <li><strong>Vaste versie van de image</strong> (<code>traefik:v3.7.20</code>), nooit <code>latest</code>, zodat een update geen onverwachte wijzigingen veroorzaakt.</li>
+      </ul>
+      <nav class="verder" aria-label="Vorige en volgende">
+        <a class="vorige" href="index.html">← Home</a>
+        <a class="volgende" href="authelia.html">Authelia (authenticatie) →</a>
+      </nav>
+    </main>
+  </div>
+</body>
+</html>

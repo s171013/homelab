@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Backups – lennyslab.be</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="balk">
+    <a class="logo" href="index.html">lennyslab.be</a>
+    <span class="wie">Homelab van Lennert Hoydonckx, DevOps aan AP Hogeschool</span>
+    <a class="repo" href="https://github.com/s171013/homelab">Broncode op GitHub</a>
+  </header>
+
+  <div class="pagina">
+    <nav id="inhoud" aria-label="Pagina's">
+      <ul>
+        <li><a href="index.html">Home</a></li>
+        <li class="groep">Diensten</li>
+        <li><a href="traefik.html">Traefik (reverse proxy)</a></li>
+        <li><a href="authelia.html">Authelia (authenticatie)</a></li>
+        <li><a href="infopagina.html">Infopagina</a></li>
+        <li><a href="uptime-kuma.html">Uptime Kuma</a></li>
+        <li><a href="syncthing.html">Syncthing</a></li>
+        <li><a href="immich.html">Immich</a></li>
+        <li><a href="music.html">Music-dashboard (eigen app)</a></li>
+        <li><a href="backrest.html">Backrest (backups)</a></li>
+        <li class="groep">Deployment</li>
+        <li><a href="hosting.html">Hosting en bereikbaarheid</a></li>
+        <li><a href="server-opzetten.html">Server opzetten</a></li>
+        <li><a href="diensten-starten.html">Diensten starten</a></li>
+        <li><a href="ci-cd.html">CI/CD met GitHub Actions</a></li>
+        <li class="actief"><a href="backups.html" aria-current="page">Backups</a></li>
+      </ul>
+    </nav>
+
+    <main id="tekst">
+      <h1>Backups</h1>
+      <h3>Strategie</h3>
+      <table>
+      <thead>
+      <tr>
+      <th></th>
+      <th></th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr>
+      <td><strong>Wat</strong></td>
+      <td>alle Docker-volumes (behalve de Immich-database, waarvan Immich zelf een dump maakt) en <code>/opt/homelab</code> met <code>.env</code>, <code>secrets/</code> en <code>users_database.yml</code></td>
+      </tr>
+      <tr>
+      <td><strong>Hoe</strong></td>
+      <td>Backrest met restic: versleuteld, gededupliceerd</td>
+      </tr>
+      <tr>
+      <td><strong>Waar</strong></td>
+      <td><code>/srv/backups/restic</code> op de VPS, plus een kopie op mijn pc via Syncthing</td>
+      </tr>
+      <tr>
+      <td><strong>Wanneer</strong></td>
+      <td>elke nacht om 03:00</td>
+      </tr>
+      <tr>
+      <td><strong>Bewaren</strong></td>
+      <td>7 dagelijkse en 4 wekelijkse backups</td>
+      </tr>
+      <tr>
+      <td><strong>Controle</strong></td>
+      <td>heartbeat naar Uptime Kuma na elke backup, wekelijks <code>restic check</code></td>
+      </tr>
+      </tbody>
+      </table>
+      <p>Wat <strong>niet</strong> in de backup moet: alles wat in Git staat (dat staat al op GitHub), en de images (die kan Docker opnieuw downloaden).</p>
+      <h3>Eerste keer instellen</h3>
+      <pre><code class="language-bash">sudo mkdir -p /srv/backups/restic /srv/backups/.stfolder
+      cd /opt/homelab/stacks/backrest
+      cp .env.example .env
+      docker compose up -d
+      </code></pre>
+      <p>Daarna in <code>https://backup.lennyslab.be</code>:
+      1. Instance ID <code>homelab</code>, gebruiker en wachtwoord aanmaken.
+      2. Repository toevoegen: URI <code>/repos/restic</code>, een sterk wachtwoord (bewaard in mijn wachtwoordbeheerder). Prune en check: wekelijks.
+      3. Plan toevoegen: paden <code>/source/volumes</code> en <code>/source/homelab</code>, de uitzonderingen hierboven, schema <code>0 3 * * *</code>, bewaren 7 dagen en 4 weken.
+      4. Twee hooks op het plan: bij succes de eigenaar aanpassen en <code>status=up</code> naar Uptime Kuma sturen, bij een fout <code>status=down</code>.</p>
+      <h3>Terugzetten</h3>
+      <p>In Backrest: plan openen → snapshot kiezen → map of bestand selecteren → <strong>Restore to path</strong>, bijvoorbeeld <code>/tmp/restore</code>. Daarna de bestanden met <code>docker cp</code> naar de juiste plaats kopiëren, of een volume vervangen terwijl de dienst gestopt is.</p>
+      <p>Volledige ramp (VPS weg): nieuwe server opzetten zoals hierboven, de repository clonen, Backrest starten, de restic-repository van mijn pc terug naar <code>/srv/backups/restic</code> kopiëren, en die repository met hetzelfde wachtwoord toevoegen in Backrest. Daarna alles terugzetten en de diensten starten.</p>
+      <h3>Getest</h3>
+      <p>Op 14/12/2026 heb ik de map van het volume <code>music_music-data</code> uit de nachtelijke snapshot teruggezet naar <code>/tmp/restore-test</code>. Het bestand <code>spotify-token.json</code> was aanwezig, en <code>cmp</code> toonde dat het identiek was aan het origineel. Daarna heb ik de testmap verwijderd.</p>
+      <nav class="verder" aria-label="Vorige en volgende">
+        <a class="vorige" href="ci-cd.html">← CI/CD met GitHub Actions</a>
+        <span></span>
+      </nav>
+    </main>
+  </div>
+</body>
+</html>

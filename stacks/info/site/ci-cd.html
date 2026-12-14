@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CI/CD met GitHub Actions – lennyslab.be</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="balk">
+    <a class="logo" href="index.html">lennyslab.be</a>
+    <span class="wie">Homelab van Lennert Hoydonckx, DevOps aan AP Hogeschool</span>
+    <a class="repo" href="https://github.com/s171013/homelab">Broncode op GitHub</a>
+  </header>
+
+  <div class="pagina">
+    <nav id="inhoud" aria-label="Pagina's">
+      <ul>
+        <li><a href="index.html">Home</a></li>
+        <li class="groep">Diensten</li>
+        <li><a href="traefik.html">Traefik (reverse proxy)</a></li>
+        <li><a href="authelia.html">Authelia (authenticatie)</a></li>
+        <li><a href="infopagina.html">Infopagina</a></li>
+        <li><a href="uptime-kuma.html">Uptime Kuma</a></li>
+        <li><a href="syncthing.html">Syncthing</a></li>
+        <li><a href="immich.html">Immich</a></li>
+        <li><a href="music.html">Music-dashboard (eigen app)</a></li>
+        <li><a href="backrest.html">Backrest (backups)</a></li>
+        <li class="groep">Deployment</li>
+        <li><a href="hosting.html">Hosting en bereikbaarheid</a></li>
+        <li><a href="server-opzetten.html">Server opzetten</a></li>
+        <li><a href="diensten-starten.html">Diensten starten</a></li>
+        <li class="actief"><a href="ci-cd.html" aria-current="page">CI/CD met GitHub Actions</a></li>
+        <li><a href="backups.html">Backups</a></li>
+      </ul>
+    </nav>
+
+    <main id="tekst">
+      <h1>CI/CD met GitHub Actions</h1>
+      <p>Bij elke push naar <code>main</code> wordt alles automatisch getest, gebouwd en online gezet. Ik hoef zelf niet meer in te loggen op de server.</p>
+      <pre><code>push naar main
+           │
+           ▼
+       ┌────────┐   ┌──────────────────────┐   ┌──────────────────────────┐
+       │  test  │──►│ build                │──►│ deploy                   │
+       │ pytest │   │ image → ghcr.io      │   │ SSH → scripts/deploy.sh  │
+       └────────┘   └──────────────────────┘   └──────────────────────────┘
+      </code></pre>
+      <p>De workflow staat in <code>.github/workflows/ci-cd.yml</code> en heeft drie jobs. Elke job start pas als de vorige gelukt is:</p>
+      <ol>
+      <li><strong>test</strong>: installeert Python 3.13 en de packages, en voert de pytest-tests van de music-app uit. Faalt een test, dan stopt alles en komt er niets online.</li>
+      <li><strong>build</strong>: bouwt de Docker-image van de music-app en pusht die naar de GitHub Container Registry (<code>ghcr.io/s171013/homelab-music</code>), met twee tags: <code>latest</code> en de commit-hash (<code>github.sha</code>). Via die hash weet ik altijd welke commit er in een image zit. De build-cache van GitHub (<code>type=gha</code>) zorgt ervoor dat ongewijzigde lagen niet opnieuw gebouwd worden.</li>
+      <li><strong>deploy</strong>: logt via SSH in op de server, waar <code>scripts/deploy.sh</code> draait. Dat script doet <code>git pull</code>, downloadt de nieuwe image en voert <code>docker compose up -d</code> uit voor elke stack. Docker herstart alleen de containers waarvan de instellingen of de image veranderd zijn.</li>
+      </ol>
+      <p>Bij een <strong>pull request</strong> draait alleen de job <code>test</code>, zodat ik vóór het mergen weet of de code werkt.</p>
+      <h3>Beveiliging</h3>
+      <ul>
+      <li><strong>Aparte SSH-sleutel</strong> voor GitHub, zonder wachtwoord, alleen voor dit doel. In <code>~/.ssh/authorized_keys</code> op de server staat ze met <code>command="/opt/homelab/scripts/deploy.sh",restrict</code>. Wie deze sleutel steelt, kan dus alleen het deployscript starten, en krijgt geen shell, geen port forwarding en geen terminal.</li>
+      <li>De sleutel, het IP-adres en de fingerprint van de server staan als <strong>GitHub Secrets</strong> (<code>SSH_KEY</code>, <code>SSH_HOST</code>, <code>SSH_KNOWN_HOSTS</code>), niet in de code. Met <code>known_hosts</code> controleert GitHub dat het echt met mijn server verbindt.</li>
+      <li>De workflow krijgt alleen de rechten die hij nodig heeft (<code>contents: read</code>, <code>packages: write</code>).</li>
+      <li>Het image-pakket op ghcr.io is publiek, zodat de server het kan downloaden zonder in te loggen. De image bevat geen geheimen: die staan in <code>.env</code> op de server.</li>
+      <li><code>git pull --ff-only</code>: als er op de server iets lokaal aangepast werd, stopt het script in plaats van iets te overschrijven.</li>
+      </ul>
+      <nav class="verder" aria-label="Vorige en volgende">
+        <a class="vorige" href="diensten-starten.html">← Diensten starten</a>
+        <a class="volgende" href="backups.html">Backups →</a>
+      </nav>
+    </main>
+  </div>
+</body>
+</html>

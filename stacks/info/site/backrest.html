@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Backrest (backups) – lennyslab.be</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="balk">
+    <a class="logo" href="index.html">lennyslab.be</a>
+    <span class="wie">Homelab van Lennert Hoydonckx, DevOps aan AP Hogeschool</span>
+    <a class="repo" href="https://github.com/s171013/homelab">Broncode op GitHub</a>
+  </header>
+
+  <div class="pagina">
+    <nav id="inhoud" aria-label="Pagina's">
+      <ul>
+        <li><a href="index.html">Home</a></li>
+        <li class="groep">Diensten</li>
+        <li><a href="traefik.html">Traefik (reverse proxy)</a></li>
+        <li><a href="authelia.html">Authelia (authenticatie)</a></li>
+        <li><a href="infopagina.html">Infopagina</a></li>
+        <li><a href="uptime-kuma.html">Uptime Kuma</a></li>
+        <li><a href="syncthing.html">Syncthing</a></li>
+        <li><a href="immich.html">Immich</a></li>
+        <li><a href="music.html">Music-dashboard (eigen app)</a></li>
+        <li class="actief"><a href="backrest.html" aria-current="page">Backrest (backups)</a></li>
+        <li class="groep">Deployment</li>
+        <li><a href="hosting.html">Hosting en bereikbaarheid</a></li>
+        <li><a href="server-opzetten.html">Server opzetten</a></li>
+        <li><a href="diensten-starten.html">Diensten starten</a></li>
+        <li><a href="ci-cd.html">CI/CD met GitHub Actions</a></li>
+        <li><a href="backups.html">Backups</a></li>
+      </ul>
+    </nav>
+
+    <main id="tekst">
+      <h1>Backrest (backups)</h1>
+      <h3>Algemeen doel</h3>
+      <p>Backrest is een webinterface voor <strong>restic</strong>, een bekend backupprogramma. Op <code>backup.lennyslab.be</code> stel ik in wat er gebackupt wordt, wanneer, en hoelang de backups bewaard blijven. Elke nacht maakt Backrest een versleutelde backup van alle Docker-volumes en van de bestanden die niet in Git staan (<code>.env</code>, <code>secrets/</code>, <code>users_database.yml</code>). Via dezelfde webinterface kan ik bestanden bekijken en terugzetten.</p>
+      <h3>Motivatie</h3>
+      <p>Ik wilde een backup die ik kan opvolgen zonder in te loggen op de server. Een zelfgeschreven script met <code>tar</code> en <code>cron</code> werkt ook, maar dan moet ik zelf zorgen voor versleuteling, het opruimen van oude backups en het terugzetten. Restic doet dat allemaal: het versleutelt alles, slaat bestanden die niet veranderd zijn maar één keer op (deduplicatie), en heeft een <code>check</code> om te controleren of de backup nog in orde is. Backrest voegt daar een webinterface, een planning en meldingen aan toe. Duplicati is een alternatief, maar dat gebruikt een lokale database die kan beschadigd raken, en is trager bij het terugzetten.</p>
+      <h3>Technische opmerkingen</h3>
+      <ul>
+      <li><strong>Wat gaat mee:</strong> <code>/var/lib/docker/volumes</code> (alle volumes, gemount op <code>/source/volumes</code>) en <code>/opt/homelab</code> (op <code>/source/homelab</code>). Beide zijn <strong>read-only</strong> gemount: Backrest kan mijn data lezen, maar niet aanpassen.</li>
+      <li><strong>Wat niet meegaat:</strong> het volume van de Immich-database (de dump van Immich gaat wel mee), en de cache- en tmp-volumes van Backrest zelf.</li>
+      <li><strong>Waar:</strong> de restic-repository staat in <code>/srv/backups/restic</code>, versleuteld met een wachtwoord dat alleen in mijn wachtwoordbeheerder staat. Zonder dat wachtwoord is de backup onbruikbaar, ook voor mij.</li>
+      <li><strong>Wanneer:</strong> elke nacht om 03:00. <strong>Bewaren:</strong> de laatste 7 dagen en 4 weken. Oude backups worden wekelijks opgeruimd (<em>prune</em>), en restic controleert de repository wekelijks (<em>check</em>).</li>
+      <li><strong>Melding:</strong> na een geslaagde backup stuurt Backrest een heartbeat naar Uptime Kuma, bij een fout een melding <code>down</code>. Dat gebeurt via het interne netwerk (<code>http://uptime-kuma:3001</code>), dus zonder uitzondering in Authelia.</li>
+      <li><strong>Offsite kopie:</strong> <code>/srv/backups</code> wordt read-only gedeeld met Syncthing (<em>Send Only</em>), en mijn pc ontvangt het als <em>Receive Only</em>. Zo staat er ook een kopie buiten de VPS. Omdat de repository versleuteld is, kan die kopie veilig op een ander toestel staan.</li>
+      <li>Backrest draait als root in de container, omdat de volumes van andere containers alleen voor root leesbaar zijn. Na elke backup zet een hook de eigenaar van <code>/srv/backups</code> op uid 1000, zodat Syncthing de bestanden kan lezen.</li>
+      <li>Dubbele login: Authelia met 2FA, en daarna de eigen login van Backrest (defense in depth).</li>
+      <li>Kleine databases (SQLite van Authelia en Uptime Kuma) worden gekopieerd terwijl de dienst draait. Bij zo weinig schrijfwerk is dat risico klein; als een bestand toch beschadigd is, gebruik ik de backup van de dag ervoor.</li>
+      <li>Vaste versie van de image (<code>ghcr.io/garethgeorge/backrest:v1.12.1</code>).</li>
+      </ul>
+      <nav class="verder" aria-label="Vorige en volgende">
+        <a class="vorige" href="music.html">← Music-dashboard (eigen app)</a>
+        <a class="volgende" href="hosting.html">Hosting en bereikbaarheid →</a>
+      </nav>
+    </main>
+  </div>
+</body>
+</html>

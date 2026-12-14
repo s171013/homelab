@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Authelia (authenticatie) – lennyslab.be</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="balk">
+    <a class="logo" href="index.html">lennyslab.be</a>
+    <span class="wie">Homelab van Lennert Hoydonckx, DevOps aan AP Hogeschool</span>
+    <a class="repo" href="https://github.com/s171013/homelab">Broncode op GitHub</a>
+  </header>
+
+  <div class="pagina">
+    <nav id="inhoud" aria-label="Pagina's">
+      <ul>
+        <li><a href="index.html">Home</a></li>
+        <li class="groep">Diensten</li>
+        <li><a href="traefik.html">Traefik (reverse proxy)</a></li>
+        <li class="actief"><a href="authelia.html" aria-current="page">Authelia (authenticatie)</a></li>
+        <li><a href="infopagina.html">Infopagina</a></li>
+        <li><a href="uptime-kuma.html">Uptime Kuma</a></li>
+        <li><a href="syncthing.html">Syncthing</a></li>
+        <li><a href="immich.html">Immich</a></li>
+        <li><a href="music.html">Music-dashboard (eigen app)</a></li>
+        <li><a href="backrest.html">Backrest (backups)</a></li>
+        <li class="groep">Deployment</li>
+        <li><a href="hosting.html">Hosting en bereikbaarheid</a></li>
+        <li><a href="server-opzetten.html">Server opzetten</a></li>
+        <li><a href="diensten-starten.html">Diensten starten</a></li>
+        <li><a href="ci-cd.html">CI/CD met GitHub Actions</a></li>
+        <li><a href="backups.html">Backups</a></li>
+      </ul>
+    </nav>
+
+    <main id="tekst">
+      <h1>Authelia (authenticatie)</h1>
+      <h3>Algemeen doel</h3>
+      <p>Authelia is een loginportaal voor al mijn diensten. Bij elke aanvraag vraagt Traefik aan Authelia of de bezoeker binnen mag (forwardAuth). Is de bezoeker niet ingelogd, dan wordt hij doorgestuurd naar <code>auth.lennyslab.be</code>. Daar logt hij in met een wachtwoord en een code uit een authenticator-app op zijn gsm (2FA). Eén keer inloggen geldt voor alle subdomeinen (single sign-on).</p>
+      <h3>Motivatie</h3>
+      <p>Ik wil mijn beheerdiensten, zoals het dashboard van Traefik, Uptime Kuma en Syncthing, niet zonder login op het internet zetten. Sommige van die diensten hebben zelf een zwakke of geen login. Met Authelia beveilig ik ze allemaal op één plaats, met tweestapsverificatie.</p>
+      <p>Ik koos Authelia boven Authentik, omdat Authentik een aparte databaseserver en meer geheugen nodig heeft. Authelia gebruikt een eenvoudig gebruikersbestand en SQLite, en draait in één kleine container. Voor één gebruiker is dat ruim voldoende.</p>
+      <h3>Technische opmerkingen</h3>
+      <ul>
+      <li><strong><code>default_policy: deny</code></strong>: alles wat niet expliciet in de regels staat, wordt geweigerd. Zo blijft niets per ongeluk open staan.</li>
+      <li><strong><code>two_factor</code></strong> voor <code>traefik.</code>, <code>status.</code>, <code>sync.</code> en <code>backup.</code>, en voor de paden <code>/login</code> en <code>/callback</code> van <code>music.</code> (het koppelen van een Spotify-account).</li>
+      <li><strong>Geen uitzonderingen (bypass)</strong>: Backrest meldt zijn backups aan Uptime Kuma via het interne Docker-netwerk, niet via het internet. Daardoor hoeft er geen enkel pad zonder login open te staan.</li>
+      <li><strong>Immich staat niet achter Authelia</strong>, omdat de gsm-app van Immich niet met een loginpagina ervoor overweg kan. Immich gebruikt zijn eigen login.</li>
+      <li><strong>Sessiecookie op het hoofddomein</strong> <code>lennyslab.be</code>, zodat de login geldt voor alle subdomeinen.</li>
+      <li><strong>Regulation</strong>: na 3 foute pogingen binnen 2 minuten is de gebruiker 10 minuten geblokkeerd, als bescherming tegen het raden van wachtwoorden.</li>
+      <li><strong>Gebruikers in <code>users_database.yml</code></strong>, met het wachtwoord als argon2id-hash. Dit bestand staat in <code>.gitignore</code>. In Git staat enkel een voorbeeld (<code>users_database.example.yml</code>).</li>
+      <li><strong>Geheimen via Docker Compose secrets</strong>: de JWT-secret, de session-secret en de encryptiesleutel van de opslag worden gegenereerd met <code>openssl rand -hex 64</code>. Ze staan in de map <code>secrets/</code>, buiten Git, en worden als bestand in de container gemount (<code>*_FILE</code>-variabelen). Zo zijn ze niet zichtbaar via <code>docker inspect</code>, wat bij gewone omgevingsvariabelen wel het geval is.</li>
+      <li><strong>Template-filter</strong> (<code>X_AUTHELIA_CONFIG_FILTERS=template</code>): het domein wordt ingevuld uit de variabele <code>DOMAIN</code>, zodat het maar op één plaats staat.</li>
+      <li><strong>Filesystem-notifier</strong> in plaats van een mailserver: de verificatiecodes worden naar <code>/data/notification.txt</code> geschreven. Voor één gebruiker is een SMTP-server niet nodig.</li>
+      <li><strong><code>password_reset</code> staat uit</strong>: zonder mailserver kan dat toch niet veilig werken.</li>
+      </ul>
+      <nav class="verder" aria-label="Vorige en volgende">
+        <a class="vorige" href="traefik.html">← Traefik (reverse proxy)</a>
+        <a class="volgende" href="infopagina.html">Infopagina →</a>
+      </nav>
+    </main>
+  </div>
+</body>
+</html>

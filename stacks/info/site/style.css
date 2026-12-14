@@ -95,6 +95,12 @@ body {
 #inhoud li.groep {
   margin-top: 1rem;
   font-weight: 700;
+  color: var(--tekst);
+}
+
+#inhoud li.actief a {
+  color: var(--accent);
+  font-weight: 600;
 }
 
 #inhoud a {
@@ -203,15 +209,54 @@ body {
   background: var(--code);
 }
 
-/* Gsm: inhoudstafel verbergen, tekst over de volle breedte */
+/* Links naar de vorige en volgende pagina */
+.verder {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 3rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--lijn);
+}
+
+.verder a {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.verder a:hover,
+.verder a:focus-visible {
+  text-decoration: underline;
+}
+
+.volgende {
+  margin-left: auto;
+  text-align: right;
+}
+
+/* Gsm: menu boven de tekst, tekst over de volle breedte */
 @media (max-width: 800px) {
   .pagina {
     grid-template-columns: 1fr;
+    gap: 1rem;
     padding: 1rem 0.75rem 3rem;
   }
 
   #inhoud {
-    display: none;
+    position: static;
+    max-height: none;
+  }
+
+  #inhoud ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1rem;
+  }
+
+  #inhoud li.groep {
+    flex-basis: 100%;
+    margin-top: 0.4rem;
   }
 
   #tekst {

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Infopagina – lennyslab.be</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="balk">
+    <a class="logo" href="index.html">lennyslab.be</a>
+    <span class="wie">Homelab van Lennert Hoydonckx, DevOps aan AP Hogeschool</span>
+    <a class="repo" href="https://github.com/s171013/homelab">Broncode op GitHub</a>
+  </header>
+
+  <div class="pagina">
+    <nav id="inhoud" aria-label="Pagina's">
+      <ul>
+        <li><a href="index.html">Home</a></li>
+        <li class="groep">Diensten</li>
+        <li><a href="traefik.html">Traefik (reverse proxy)</a></li>
+        <li><a href="authelia.html">Authelia (authenticatie)</a></li>
+        <li class="actief"><a href="infopagina.html" aria-current="page">Infopagina</a></li>
+        <li><a href="uptime-kuma.html">Uptime Kuma</a></li>
+        <li><a href="syncthing.html">Syncthing</a></li>
+        <li><a href="immich.html">Immich</a></li>
+        <li><a href="music.html">Music-dashboard (eigen app)</a></li>
+        <li><a href="backrest.html">Backrest (backups)</a></li>
+        <li class="groep">Deployment</li>
+        <li><a href="hosting.html">Hosting en bereikbaarheid</a></li>
+        <li><a href="server-opzetten.html">Server opzetten</a></li>
+        <li><a href="diensten-starten.html">Diensten starten</a></li>
+        <li><a href="ci-cd.html">CI/CD met GitHub Actions</a></li>
+        <li><a href="backups.html">Backups</a></li>
+      </ul>
+    </nav>
+
+    <main id="tekst">
+      <h1>Infopagina</h1>
+      <h3>Algemeen doel</h3>
+      <p>Een statische website op <code>lennyslab.be</code> en <code>info.lennyslab.be</code> met de documentatie van mijn setup. Ze wordt geserveerd door een Apache-webserver (<code>httpd</code>) in een container.</p>
+      <h3>Motivatie</h3>
+      <p>De opdracht vraagt een publieke informatiepagina over de setup. Een statische pagina is hiervoor genoeg: ze heeft geen database nodig en is daardoor veilig en licht. Ik koos Apache (<code>httpd:2.4-alpine</code>) omdat het een kleine, bekende image is. Een CMS zoals WordPress zou voor één pagina overbodig zwaar zijn.</p>
+      <h3>Technische opmerkingen</h3>
+      <ul>
+      <li>Statische HTML-pagina's in <code>stacks/info/site/</code>: een startpagina (<code>index.html</code>) met het overzicht, en een aparte pagina per dienst en per onderdeel van de deployment. Elke pagina heeft links een menu en onderaan links naar de vorige en volgende pagina. Eén gedeeld <code>style.css</code>. Geen JavaScript, geen externe lettertypes of CDN: de bezoeker wordt niet gevolgd door een derde partij, en de pagina werkt ook als een andere server plat ligt.</li>
+      <li>De opmaak past zich aan op een gsm, en volgt de donkere of lichte modus van het toestel.</li>
+      <li>De map <code>stacks/info/site/</code> wordt <strong>read-only</strong> in de container gemount.</li>
+      <li>De pagina is bereikbaar op zowel het hoofddomein als het subdomein <code>info.</code>.</li>
+      <li>Ze staat bewust <strong>niet</strong> achter Authelia, omdat ze publiek moet zijn.</li>
+      </ul>
+      <nav class="verder" aria-label="Vorige en volgende">
+        <a class="vorige" href="authelia.html">← Authelia (authenticatie)</a>
+        <a class="volgende" href="uptime-kuma.html">Uptime Kuma →</a>
+      </nav>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Diensten starten – lennyslab.be</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="balk">
+    <a class="logo" href="index.html">lennyslab.be</a>
+    <span class="wie">Homelab van Lennert Hoydonckx, DevOps aan AP Hogeschool</span>
+    <a class="repo" href="https://github.com/s171013/homelab">Broncode op GitHub</a>
+  </header>
+
+  <div class="pagina">
+    <nav id="inhoud" aria-label="Pagina's">
+      <ul>
+        <li><a href="index.html">Home</a></li>
+        <li class="groep">Diensten</li>
+        <li><a href="traefik.html">Traefik (reverse proxy)</a></li>
+        <li><a href="authelia.html">Authelia (authenticatie)</a></li>
+        <li><a href="infopagina.html">Infopagina</a></li>
+        <li><a href="uptime-kuma.html">Uptime Kuma</a></li>
+        <li><a href="syncthing.html">Syncthing</a></li>
+        <li><a href="immich.html">Immich</a></li>
+        <li><a href="music.html">Music-dashboard (eigen app)</a></li>
+        <li><a href="backrest.html">Backrest (backups)</a></li>
+        <li class="groep">Deployment</li>
+        <li><a href="hosting.html">Hosting en bereikbaarheid</a></li>
+        <li><a href="server-opzetten.html">Server opzetten</a></li>
+        <li class="actief"><a href="diensten-starten.html" aria-current="page">Diensten starten</a></li>
+        <li><a href="ci-cd.html">CI/CD met GitHub Actions</a></li>
+        <li><a href="backups.html">Backups</a></li>
+      </ul>
+    </nav>
+
+    <main id="tekst">
+      <h1>Diensten starten</h1>
+      <p>Elke dienst staat in een eigen map onder <code>stacks/</code>, met een eigen <code>docker-compose.yml</code>. Waar nodig staat er ook een <code>.env.example</code>, met de instellingen die op de server ingevuld moeten worden.</p>
+      <pre><code>.github/
+      └── workflows/
+          └── ci-cd.yml testen, image bouwen en deployen
+      apps/
+      └── music/        broncode van mijn eigen app (Flask)
+      scripts/
+      └── deploy.sh     wordt door GitHub Actions op de server uitgevoerd
+      stacks/
+      ├── traefik/      reverse proxy en HTTPS
+      ├── authelia/     login met 2FA
+      ├── info/         deze infopagina
+      ├── uptime-kuma/  monitoring
+      ├── syncthing/    bestanden tussen pc en laptop
+      ├── immich/       foto's, met PostgreSQL en Redis
+      ├── music/        mijn eigen app
+      └── backrest/     backups met restic
+      </code></pre>
+      <p>Eerste keer, per dienst:</p>
+      <pre><code class="language-bash">cd /opt/homelab/stacks/&lt;dienst&gt;
+      cp .env.example .env        # aanvullen waar nodig
+      docker compose up -d
+      </code></pre>
+      <p>Traefik moet als eerste gestart worden, omdat de andere diensten via Traefik bereikbaar worden.</p>
+      <h3>Immich: databasewachtwoord</h3>
+      <pre><code class="language-bash">cd /opt/homelab/stacks/immich
+      cp .env.example .env
+      sed -i &quot;s/VERANDER_MIJ/$(openssl rand -hex 24)/&quot; .env   # vóór de eerste start
+      chmod 600 .env
+      docker compose up -d
+      </code></pre>
+      <h3>Music: Spotify-gegevens</h3>
+      <pre><code class="language-bash">cd /opt/homelab/stacks/music
+      cp .env.example .env        # Client ID en Client Secret van developer.spotify.com invullen
+      chmod 600 .env
+      docker compose up -d        # de image komt van ghcr.io
+      </code></pre>
+      <p>Daarna één keer koppelen via <code>https://music.lennyslab.be/login</code>. In het Spotify-dashboard moet <code>https://music.lennyslab.be/callback</code> als Redirect URI staan.</p>
+      <h3>Authelia: eenmalige extra stappen</h3>
+      <pre><code class="language-bash">cd /opt/homelab/stacks/authelia
+      mkdir secrets
+      openssl rand -hex 64 &gt; secrets/jwt_secret
+      openssl rand -hex 64 &gt; secrets/session_secret
+      openssl rand -hex 64 &gt; secrets/storage_encryption_key
+      chmod 600 secrets/*
+      docker run --rm -it authelia/authelia:4.39.28 authelia crypto hash generate argon2
+      cp users_database.example.yml users_database.yml   # hash en e-mail invullen
+      docker compose up -d
+      </code></pre>
+      <p>Bij het registreren van 2FA staat de verificatiecode in het bestand van de notifier:</p>
+      <pre><code class="language-bash">docker compose exec authelia cat /data/notification.txt
+      </code></pre>
+      <p>Toestel met de authenticator-app kwijt? De 2FA van een gebruiker opnieuw instellen:</p>
+      <pre><code class="language-bash">docker compose exec authelia authelia storage user totp delete lenny --config /config/configuration.yml
+      </code></pre>
+      <h3>Werkwijze met Git</h3>
+      <p>Elk onderdeel wordt op een aparte branch gemaakt, bijvoorbeeld <code>deel-traefik</code> of <code>deel-authelia</code>, en via een pull request samengevoegd met <code>main</code>. Zo bevat <code>main</code> altijd een werkende versie, en toont de Git-historiek per onderdeel wat er veranderde.</p>
+      <p>Met <code>.gitattributes</code> worden alle tekstbestanden met Linux-regeleindes (LF) opgeslagen, zodat bestanden die op Windows bewerkt worden ook op de Linux-server werken.</p>
+      <h3>Bereikbaarheid op het schoolnetwerk</h3>
+      <p>Het schoolnetwerk blokkeert <code>lennyslab.be</code> via een webfilter (FortiGuard), omdat het een nieuw geregistreerd domein is. Via een ander netwerk of 4G/5G werkt alles. Een herclassificatie is aangevraagd.</p>
+      <nav class="verder" aria-label="Vorige en volgende">
+        <a class="vorige" href="server-opzetten.html">← Server opzetten</a>
+        <a class="volgende" href="ci-cd.html">CI/CD met GitHub Actions →</a>
+      </nav>
+    </main>
+  </div>
+</body>
+</html>

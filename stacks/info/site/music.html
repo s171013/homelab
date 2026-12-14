@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Music-dashboard (eigen app) – lennyslab.be</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="balk">
+    <a class="logo" href="index.html">lennyslab.be</a>
+    <span class="wie">Homelab van Lennert Hoydonckx, DevOps aan AP Hogeschool</span>
+    <a class="repo" href="https://github.com/s171013/homelab">Broncode op GitHub</a>
+  </header>
+
+  <div class="pagina">
+    <nav id="inhoud" aria-label="Pagina's">
+      <ul>
+        <li><a href="index.html">Home</a></li>
+        <li class="groep">Diensten</li>
+        <li><a href="traefik.html">Traefik (reverse proxy)</a></li>
+        <li><a href="authelia.html">Authelia (authenticatie)</a></li>
+        <li><a href="infopagina.html">Infopagina</a></li>
+        <li><a href="uptime-kuma.html">Uptime Kuma</a></li>
+        <li><a href="syncthing.html">Syncthing</a></li>
+        <li><a href="immich.html">Immich</a></li>
+        <li class="actief"><a href="music.html" aria-current="page">Music-dashboard (eigen app)</a></li>
+        <li><a href="backrest.html">Backrest (backups)</a></li>
+        <li class="groep">Deployment</li>
+        <li><a href="hosting.html">Hosting en bereikbaarheid</a></li>
+        <li><a href="server-opzetten.html">Server opzetten</a></li>
+        <li><a href="diensten-starten.html">Diensten starten</a></li>
+        <li><a href="ci-cd.html">CI/CD met GitHub Actions</a></li>
+        <li><a href="backups.html">Backups</a></li>
+      </ul>
+    </nav>
+
+    <main id="tekst">
+      <h1>Music-dashboard (eigen app)</h1>
+      <h3>Algemeen doel</h3>
+      <p>Een zelfgemaakte webapp op <code>music.lennyslab.be</code> die live toont wat ik op Spotify beluister: het nummer dat nu speelt (met een voortgangsbalk, het toestel en wat er hierna komt), mijn cijfers (minuten muziek, aantal artiesten), mijn toplijsten van de laatste 4 weken, 6 maanden en aller tijden, mijn recent beluisterde nummers, op welk uur ik het meest luister, nummers die ik al even niet meer hoorde en nieuwe artiesten. De pagina werkt zichzelf bij.</p>
+      <h3>Motivatie</h3>
+      <p>Ik luister veel muziek, en Spotify toont mijn statistieken maar één keer per jaar (Wrapped). Met deze app zie ik ze altijd, en live. Ook kan ik altijd terugvinden welke nummers ik wilde opslaan maar die me ontglipt zijn, zonder te moeten terugspoelen. Ik koos voor Python met Flask, omdat dat eenvoudig en leesbaar is: de hele backend zit in één bestand dat ik volledig begrijp.</p>
+      <h3>Technische opmerkingen</h3>
+      <ul>
+      <li><strong>Backend:</strong> Python 3.13 met Flask (webserver) en requests (Spotify Web API), in <code>apps/music/app.py</code>. De backend geeft alleen JSON terug op <code>/api/now</code> (wat speelt er nu) en <code>/api/stats</code> (toplijsten en statistieken).</li>
+      <li><strong>Frontend:</strong> <code>templates/index.html</code>, <code>static/style.css</code> en <code>static/app.js</code>. Het JavaScript vraagt <code>/api/now</code> elke 3 seconden en <code>/api/stats</code> elke 30 seconden op, en laat de voortgangsbalk elke seconde meelopen, zonder dat de pagina herlaadt. De indeling past zich aan op een gsm.</li>
+      <li><strong>Inloggen bij Spotify</strong> via OAuth 2.0 <em>authorization code</em>, met een <code>state</code>-parameter tegen vervalste aanvragen. Client ID en Client Secret staan in <code>.env</code> op de server (<code>chmod 600</code>), niet in Git. Heeft een opgeslagen koppeling niet alle rechten (scopes) die de app vraagt, dan vraagt de app vanzelf om opnieuw te koppelen.</li>
+      <li>Het <strong>token</strong> wordt bewaard in het volume <code>music-data</code> (<code>/data</code>), en automatisch vernieuwd als het verloopt. De koppeling overleeft dus een herstart, en gaat mee in de backup.</li>
+      <li><strong>Caching:</strong> antwoorden van Spotify worden kort hergebruikt (2 seconden voor het huidige nummer, 25 seconden voor de geschiedenis, 10 minuten voor de toplijsten). Zo blijft de app binnen de limieten van de API, ook als meerdere mensen kijken.</li>
+      <li><strong>Twee routers in Traefik</strong> op hetzelfde adres: het dashboard is openbaar, maar <code>/login</code> en <code>/callback</code> hebben een hogere prioriteit (<code>priority=100</code>) en lopen via Authelia met 2FA. Alleen ik kan dus een account koppelen.</li>
+      <li><strong>Eigen <code>Dockerfile</code></strong> op basis van <code>python:3.13-slim</code>. De image wordt niet op de server gebouwd, maar door GitHub Actions, en staat op <code>ghcr.io/s171013/homelab-music</code> (zie CI/CD). De image draait de app met gunicorn (één proces met 4 threads, zodat de cache en de login-sessie in hetzelfde geheugen zitten), als niet-root-gebruiker, met een healthcheck op <code>/healthz</code>. Die gebruikt ook Uptime Kuma.</li>
+      <li><strong>Tests</strong> met pytest voor de rekenfuncties en de routes (<code>apps/music/tests/</code>). Ze draaien automatisch bij elke push en elke pull request.</li>
+      <li>De app heeft <strong>geen eigen database</strong>: Spotify geeft alleen de laatste 50 nummers terug, en alles wordt live opgehaald. De applicatie met een database in deze opdracht is Immich.</li>
+      </ul>
+      <nav class="verder" aria-label="Vorige en volgende">
+        <a class="vorige" href="immich.html">← Immich</a>
+        <a class="volgende" href="backrest.html">Backrest (backups) →</a>
+      </nav>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Server opzetten – lennyslab.be</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="balk">
+    <a class="logo" href="index.html">lennyslab.be</a>
+    <span class="wie">Homelab van Lennert Hoydonckx, DevOps aan AP Hogeschool</span>
+    <a class="repo" href="https://github.com/s171013/homelab">Broncode op GitHub</a>
+  </header>
+
+  <div class="pagina">
+    <nav id="inhoud" aria-label="Pagina's">
+      <ul>
+        <li><a href="index.html">Home</a></li>
+        <li class="groep">Diensten</li>
+        <li><a href="traefik.html">Traefik (reverse proxy)</a></li>
+        <li><a href="authelia.html">Authelia (authenticatie)</a></li>
+        <li><a href="infopagina.html">Infopagina</a></li>
+        <li><a href="uptime-kuma.html">Uptime Kuma</a></li>
+        <li><a href="syncthing.html">Syncthing</a></li>
+        <li><a href="immich.html">Immich</a></li>
+        <li><a href="music.html">Music-dashboard (eigen app)</a></li>
+        <li><a href="backrest.html">Backrest (backups)</a></li>
+        <li class="groep">Deployment</li>
+        <li><a href="hosting.html">Hosting en bereikbaarheid</a></li>
+        <li class="actief"><a href="server-opzetten.html" aria-current="page">Server opzetten</a></li>
+        <li><a href="diensten-starten.html">Diensten starten</a></li>
+        <li><a href="ci-cd.html">CI/CD met GitHub Actions</a></li>
+        <li><a href="backups.html">Backups</a></li>
+      </ul>
+    </nav>
+
+    <main id="tekst">
+      <h1>Server opzetten</h1>
+      <ul>
+      <li>VPS bij Contabo (Cloud VPS), Ubuntu 24.04</li>
+      <li>Gebruiker <code>deploy</code> met sudo, inloggen enkel met SSH-sleutel</li>
+      <li>Root-login en wachtwoorden uitgeschakeld (<code>/etc/ssh/sshd_config.d/10-hardening.conf</code>)</li>
+      <li>Firewall (ufw): enkel 22, 80 en 443</li>
+      <li>Automatische beveiligingsupdates (unattended-upgrades)</li>
+      <li>4 GB swap, als extra buffer bij een tekort aan RAM, zodat de kernel geen belangrijke containers (zoals een database) afsluit.</li>
+      <li>Docker Engine + Compose plugin uit de officiële repository van Docker</li>
+      <li>De repository staat in <code>/opt/homelab</code>, backups komen in <code>/srv/backups</code></li>
+      <li>Gedeeld netwerk voor alle webdiensten: <code>docker network create proxy</code></li>
+      </ul>
+      <nav class="verder" aria-label="Vorige en volgende">
+        <a class="vorige" href="hosting.html">← Hosting en bereikbaarheid</a>
+        <a class="volgende" href="diensten-starten.html">Diensten starten →</a>
+      </nav>
+    </main>
+  </div>
+</body>
+</html>

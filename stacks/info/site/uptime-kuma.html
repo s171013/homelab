@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Uptime Kuma – lennyslab.be</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="balk">
+    <a class="logo" href="index.html">lennyslab.be</a>
+    <span class="wie">Homelab van Lennert Hoydonckx, DevOps aan AP Hogeschool</span>
+    <a class="repo" href="https://github.com/s171013/homelab">Broncode op GitHub</a>
+  </header>
+
+  <div class="pagina">
+    <nav id="inhoud" aria-label="Pagina's">
+      <ul>
+        <li><a href="index.html">Home</a></li>
+        <li class="groep">Diensten</li>
+        <li><a href="traefik.html">Traefik (reverse proxy)</a></li>
+        <li><a href="authelia.html">Authelia (authenticatie)</a></li>
+        <li><a href="infopagina.html">Infopagina</a></li>
+        <li class="actief"><a href="uptime-kuma.html" aria-current="page">Uptime Kuma</a></li>
+        <li><a href="syncthing.html">Syncthing</a></li>
+        <li><a href="immich.html">Immich</a></li>
+        <li><a href="music.html">Music-dashboard (eigen app)</a></li>
+        <li><a href="backrest.html">Backrest (backups)</a></li>
+        <li class="groep">Deployment</li>
+        <li><a href="hosting.html">Hosting en bereikbaarheid</a></li>
+        <li><a href="server-opzetten.html">Server opzetten</a></li>
+        <li><a href="diensten-starten.html">Diensten starten</a></li>
+        <li><a href="ci-cd.html">CI/CD met GitHub Actions</a></li>
+        <li><a href="backups.html">Backups</a></li>
+      </ul>
+    </nav>
+
+    <main id="tekst">
+      <h1>Uptime Kuma</h1>
+      <h3>Algemeen doel</h3>
+      <p>Uptime Kuma controleert elke minuut of al mijn andere diensten bereikbaar zijn, en toont dat in een dashboard op <code>status.lennyslab.be</code>. Valt een dienst uit of vervalt een certificaat bijna, dan krijg ik een melding. Het bewaakt ook mijn backups: na elke backup stuurt Backrest een heartbeat. Komt die niet, dan weet ik dat de backup mislukt is.</p>
+      <h3>Motivatie</h3>
+      <p>Ik wil weten wanneer een dienst niet meer werkt, zonder elke dag alles zelf te moeten openen. Uptime Kuma is eenvoudig in te stellen, licht, en draait in één container. </p>
+      <h3>Technische opmerkingen</h3>
+      <ul>
+      <li>Staat achter Authelia met 2FA (<code>middlewares=auth@file</code>), en heeft daarnaast een eigen admin-login.</li>
+      <li>Push-monitor <strong>Backup</strong>: Backrest roept na elke backup <code>http://uptime-kuma:3001/api/push/...</code> aan, via het netwerk <code>proxy</code>. Komt er 25 uur lang geen heartbeat, of meldt Backrest een fout, dan staat de monitor op rood.</li>
+      <li>SQLite als database, in het volume <code>uptime-kuma</code>. Geen aparte databasecontainer nodig.</li>
+      <li>Monitors: HTTP(s) voor elke publieke dienst, met een melding wanneer het certificaat bijna vervalt. Voor Immich en de muziek-app gebruik ik hun health-adressen (<code>/api/server/ping</code> en <code>/healthz</code>), die tonen of de app zelf werkt en niet alleen Traefik.</li>
+      <li>Geen <code>ports:</code>: enkel bereikbaar via Traefik.</li>
+      </ul>
+      <nav class="verder" aria-label="Vorige en volgende">
+        <a class="vorige" href="infopagina.html">← Infopagina</a>
+        <a class="volgende" href="syncthing.html">Syncthing →</a>
+      </nav>
+    </main>
+  </div>
+</body>
+</html>
