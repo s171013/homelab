@@ -5,7 +5,7 @@
 secrets/
 stacks/authelia/users_database.yml
 spotify-token.json
-CREDENTIALS.md
+
 
 # Lokale bestanden
 __pycache__/
