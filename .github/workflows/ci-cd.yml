@@ -1,0 +1,76 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/s171013/homelab-music
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Code ophalen
+        uses: actions/checkout@v5
+
+      - name: Python installeren
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Packages installeren
+        working-directory: apps/music
+        run: pip install -r requirements-dev.txt
+
+      - name: Tests uitvoeren
+        working-directory: apps/music
+        run: pytest
+
+  build:
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Code ophalen
+        uses: actions/checkout@v5
+
+      - name: Docker Buildx klaarzetten
+        uses: docker/setup-buildx-action@v3
+
+      - name: Inloggen bij ghcr.io
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image bouwen en pushen
+        uses: docker/build-push-action@v6
+        with:
+          context: apps/music
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: SSH-sleutel klaarzetten
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          echo "${{ secrets.SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+
+      - name: Deployen naar de server
+        run: ssh -T deploy@${{ secrets.SSH_HOST }}

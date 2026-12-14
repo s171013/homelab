@@ -28,8 +28,6 @@ Alle configuratie staat in deze repository. Wachtwoorden en sleutels staan er be
 Traefik is een reverse proxy: het is de enige container die bereikbaar is vanaf het internet. Alle verkeer komt binnen op poort 80 (HTTP) of 443 (HTTPS). Traefik kijkt naar het adres dat de bezoeker opvraagt, bijvoorbeeld `info.lennyslab.be`, en stuurt de aanvraag door naar de juiste container. Daarnaast haalt Traefik automatisch HTTPS-certificaten op bij Let's Encrypt en vernieuwt het die op tijd.
 
 ### Motivatie
-
-
 Ik heb voor Traefik gekozen omdat we het in de lessen gebruikt hebben en omdat het goed samenwerkt met Docker. Elke dienst beschrijft zijn eigen route met labels in zijn eigen `docker-compose.yml`. Voeg ik een dienst toe, dan hoef ik Traefik zelf niet aan te passen. Zo staat alles in Git en kan het geautomatiseerd uitgerold worden.
 
 Nginx Proxy Manager is populairder bij beginners, maar wordt ingesteld via een webinterface. Die instellingen zitten dan in een database en niet in mijn repository, wat ingaat tegen het idee van automatisatie. Caddy is ook eenvoudig, maar heeft minder ingebouwde ondersteuning voor Docker-labels en voor forwardAuth met Authelia.
@@ -56,8 +54,6 @@ Nginx Proxy Manager is populairder bij beginners, maar wordt ingesteld via een w
 Authelia is een loginportaal voor al mijn diensten. Bij elke aanvraag vraagt Traefik aan Authelia of de bezoeker binnen mag (forwardAuth). Is de bezoeker niet ingelogd, dan wordt hij doorgestuurd naar `auth.lennyslab.be`. Daar logt hij in met een wachtwoord en een code uit een authenticator-app op zijn gsm (2FA). Eén keer inloggen geldt voor alle subdomeinen (single sign-on).
 
 ### Motivatie
-
-
 Ik wil mijn beheerdiensten, zoals het dashboard van Traefik, Uptime Kuma en Syncthing, niet zonder login op het internet zetten. Sommige van die diensten hebben zelf een zwakke of geen login. Met Authelia beveilig ik ze allemaal op één plaats, met tweestapsverificatie.
 
 Ik koos Authelia boven Authentik, omdat Authentik een aparte databaseserver en meer geheugen nodig heeft. Authelia gebruikt een eenvoudig gebruikersbestand en SQLite, en draait in één kleine container. Voor één gebruiker is dat ruim voldoende.
@@ -83,8 +79,6 @@ Ik koos Authelia boven Authentik, omdat Authentik een aparte databaseserver en m
 Een statische website op `lennyslab.be` en `info.lennyslab.be` met deze documentatie. Ze wordt geserveerd door een Apache-webserver (`httpd`) in een container.
 
 ### Motivatie
-
-
 De opdracht vraagt een publieke informatiepagina over de setup. Een statische pagina is hiervoor genoeg: ze heeft geen database nodig en is daardoor veilig en licht. Ik koos Apache (`httpd:2.4-alpine`) omdat het een kleine, bekende image is. Een CMS zoals WordPress zou voor één pagina overbodig zwaar zijn.
 
 ### Technische opmerkingen
@@ -103,7 +97,7 @@ Uptime Kuma controleert elke minuut of al mijn andere diensten bereikbaar zijn, 
 Ik wil weten wanneer een dienst niet meer werkt, zonder elke dag alles zelf te moeten openen. Uptime Kuma is eenvoudig in te stellen, licht, en draait in één container. 
 
 ### Technische opmerkingen
-- Staat achter Authelia met 2FA (`middlewares=auth@file`), en heeft daarnaast een eigen admin-login
+- Staat achter Authelia met 2FA (`middlewares=auth@file`), en heeft daarnaast een eigen admin-login.
 - Push-monitor **Backup**: Backrest roept na elke backup `http://uptime-kuma:3001/api/push/...` aan, via het netwerk `proxy`. Komt er 25 uur lang geen heartbeat, of meldt Backrest een fout, dan staat de monitor op rood.
 - SQLite als database, in het volume `uptime-kuma`. Geen aparte databasecontainer nodig.
 - Monitors: HTTP(s) voor elke publieke dienst, met een melding wanneer het certificaat bijna vervalt. Voor Immich en de muziek-app gebruik ik hun health-adressen (`/api/server/ping` en `/healthz`), die tonen of de app zelf werkt en niet alleen Traefik.
@@ -161,8 +155,7 @@ Een paar weken geleden waren een aantal van mijn foto's corrupt, en die beschadi
 Een zelfgemaakte webapp op `music.lennyslab.be` die live toont wat ik op Spotify beluister: het nummer dat nu speelt (met een voortgangsbalk, het toestel en wat er hierna komt), mijn cijfers (minuten muziek, aantal artiesten), mijn toplijsten van de laatste 4 weken, 6 maanden en aller tijden, mijn recent beluisterde nummers, op welk uur ik het meest luister, nummers die ik al even niet meer hoorde en nieuwe artiesten. De pagina werkt zichzelf bij.
 
 ### Motivatie
-
-Ik luister veel muziek, en Spotify toont mijn statistieken maar één keer per jaar (Wrapped). Met deze app zie ik ze altijd, en live. Ook kan ik dan altijd kijken naar songs die ik wou opslagen maar me voorbij zijn gegaan zonder altijd te moeten terug spoelen. Ik koos voor Python met Flask, omdat dat eenvoudig en leesbaar is: de hele backend zit in één bestand dat ik volledig begrijp.
+Ik luister veel muziek, en Spotify toont mijn statistieken maar één keer per jaar (Wrapped). Met deze app zie ik ze altijd, en live. Ook kan ik altijd terugvinden welke nummers ik wilde opslaan maar die me ontglipt zijn, zonder te moeten terugspoelen. Ik koos voor Python met Flask, omdat dat eenvoudig en leesbaar is: de hele backend zit in één bestand dat ik volledig begrijp.
 
 ### Technische opmerkingen
 - **Backend:** Python 3.13 met Flask (webserver) en requests (Spotify Web API), in `apps/music/app.py`. De backend geeft alleen JSON terug op `/api/now` (wat speelt er nu) en `/api/stats` (toplijsten en statistieken).
@@ -183,7 +176,6 @@ Ik luister veel muziek, en Spotify toont mijn statistieken maar één keer per j
 Backrest is een webinterface voor **restic**, een bekend backupprogramma. Op `backup.lennyslab.be` stel ik in wat er gebackupt wordt, wanneer, en hoelang de backups bewaard blijven. Elke nacht maakt Backrest een versleutelde backup van alle Docker-volumes en van de bestanden die niet in Git staan (`.env`, `secrets/`, `users_database.yml`). Via dezelfde webinterface kan ik bestanden bekijken en terugzetten.
 
 ### Motivatie
-
 Ik wilde een backup die ik kan opvolgen zonder in te loggen op de server. Een zelfgeschreven script met `tar` en `cron` werkt ook, maar dan moet ik zelf zorgen voor versleuteling, het opruimen van oude backups en het terugzetten. Restic doet dat allemaal: het versleutelt alles, slaat bestanden die niet veranderd zijn maar één keer op (deduplicatie), en heeft een `check` om te controleren of de backup nog in orde is. Backrest voegt daar een webinterface, een planning en meldingen aan toe. Duplicati is een alternatief, maar dat gebruikt een lokale database die kan beschadigd raken, en is trager bij het terugzetten.
 
 ### Technische opmerkingen
